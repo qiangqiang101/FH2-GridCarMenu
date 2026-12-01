@@ -449,7 +449,9 @@ void current_first(void* set, int first, int last) {
         void** recs = *reinterpret_cast<void***>(static_cast<char*>(set) + 0x28);
         if (!recs) return;
         int to = first;
-        while (to <= last && (record_flag(recs[to], "IsBuyCarButton") || record_flag(recs[to], "IsRentalCarsButton"))) ++to;
+        while (to <= last && (record_flag(recs[to], "IsBuyCarButton") || record_flag(recs[to], "IsRentalCarsButton") ||
+                              record_flag(recs[to], "IsAllCarsButton")))
+            ++to;
         for (int i = to; i <= last; ++i)
             if (record_flag(recs[i], "IsCurrent")) {
                 void* cur = recs[i];

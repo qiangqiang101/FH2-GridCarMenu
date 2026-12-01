@@ -83,8 +83,9 @@ bool is_our_panel(void* panel) {
 // grouping. The cars the page puts first as recommended ("IsRecommended") are one group of their own.
 struct Car {
     bool recommended = false;
-    bool special     = false;   // the page's "buy a car" / "rental cars" button, not a car
+    bool special     = false;   // the page's "buy a car" / "rental cars" / "all cars" button, not a car
     bool current     = false;   // the car the player is in
+    bool all_cars    = false;   // the paint shop's "All cars" button (special too)
     long long make = 0, cls = 0, year = 0, decade = 0, bucket = 0, price = 0, value = 0, band = 0;
     std::wstring make_name, bucket_name;   // for the group tabs
 };
@@ -163,9 +164,11 @@ int read_cars(void* grid, std::vector<Car>& cars) {
             c.current = b && *reinterpret_cast<unsigned char*>(static_cast<char*>(b) + 0x28);
             release(b);
         }
-        for (const char* f : {"IsBuyCarButton", "IsRentalCarsButton"}) {
-            void* b = get_property(rec, f);
-            c.special |= b && *reinterpret_cast<unsigned char*>(static_cast<char*>(b) + 0x28);
+        for (const char* f : {"IsBuyCarButton", "IsRentalCarsButton", "IsAllCarsButton"}) {
+            void* b       = get_property(rec, f);
+            const bool on = b && *reinterpret_cast<unsigned char*>(static_cast<char*>(b) + 0x28);
+            c.special |= on;
+            if (on && f[2] == 'A') c.all_cars = true;
             release(b);
         }
         release(r);
@@ -311,7 +314,8 @@ void build_layout() {
             static const wchar_t* const kClass[] = {L"D", L"C", L"B", L"A", L"S1", L"S2", L"X"};
             std::wstring name;
             int kind = kGroupCars;
-            if (i < specials) name = text(kTextBuyCar), kind = kGroupBuy;
+            if (i < specials && c.all_cars) name = text(kTextAllCars);   // the paint shop's: not "Buy car"
+            else if (i < specials) name = text(kTextBuyCar), kind = kGroupBuy;
             else if (i < cur) name = text(kTextCurrentCar), kind = kGroupCurrent;
             else if (i < head) name = text(kTextRecommended), kind = kGroupRecommended;
             else if (one_rest) name = text(kTextOtherCars);

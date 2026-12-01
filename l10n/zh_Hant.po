@@ -70,3 +70,7 @@ msgstr "新增為最愛項目"
 msgctxt "menu.RemoveFavorite"
 msgid "REMOVE FROM FAVORITES"
 msgstr "從「我的最愛」中移除"
+
+msgctxt "tab.AllCars"
+msgid "ALL CARS"
+msgstr "所有車輛"

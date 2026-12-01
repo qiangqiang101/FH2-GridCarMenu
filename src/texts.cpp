@@ -34,6 +34,8 @@ std::wstring text(Text t) {
     switch (t) {
     // L10N(max=18): the group tab of the page's "Purchase car" / "Rental cars" button, in capitals as the game's tabs
     case kTextBuyCar: return wide(FH2_TR(g_api, g_mod, "tab.BuyCar", "BUY CAR"));
+    // L10N(max=18): the group tab of the paint shop's "All cars" button (paint any car, owned or not), in capitals
+    case kTextAllCars: return wide(FH2_TR(g_api, g_mod, "tab.AllCars", "ALL CARS"));
     // L10N(max=18): the group tab of the car the player is driving now, in capitals
     case kTextCurrentCar: return wide(FH2_TR(g_api, g_mod, "tab.CurrentCar", "CURRENT CAR"));
     // L10N(max=18): the group tab of the Autoshow's recommended cars, in capitals

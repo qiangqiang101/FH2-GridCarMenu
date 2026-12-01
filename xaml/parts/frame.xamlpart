@@ -547,7 +547,7 @@
                                                               Height="2" />
                                         </Grid>
 
-                                        <Grid x:Name="RightPanel" Style="{StaticResource A_Style_FrameworkElement_HiddenForRentBuy}">
+                                        <Grid x:Name="RightPanel" Style="{StaticResource GCM_Style_HiddenForButtons}">
                                             <Grid>
                                                 <Grid.RowDefinitions>
                                                     <RowDefinition Height="115" />

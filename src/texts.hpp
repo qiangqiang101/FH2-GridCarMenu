@@ -9,7 +9,7 @@
 namespace gcm {
 
 enum Text {
-    kTextBuyCar, kTextCurrentCar, kTextRecommended, kTextOtherCars, kTextUnder10K,
+    kTextBuyCar, kTextAllCars, kTextCurrentCar, kTextRecommended, kTextOtherCars, kTextUnder10K,
     kTextUnowned, kTextFavorites, kTextAddFavorite, kTextRemoveFavorite
 };
 

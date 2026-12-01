@@ -70,3 +70,7 @@ msgstr "즐겨찾기에 추가"
 msgctxt "menu.RemoveFavorite"
 msgid "REMOVE FROM FAVORITES"
 msgstr "즐겨찾기에서 제거"
+
+msgctxt "tab.AllCars"
+msgid "ALL CARS"
+msgstr "모든 자동차"

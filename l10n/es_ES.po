@@ -70,3 +70,7 @@ msgstr "AÑADIR COMO FAVORITO"
 msgctxt "menu.RemoveFavorite"
 msgid "REMOVE FROM FAVORITES"
 msgstr "QUITAR DE FAVORITOS"
+
+msgctxt "tab.AllCars"
+msgid "ALL CARS"
+msgstr "TODOS LOS COCHES"
