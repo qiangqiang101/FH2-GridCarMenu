@@ -34,6 +34,7 @@ bool layout_active();
 int layout_group_count();
 int layout_group_of(int index);
 std::wstring layout_group_name(int group);
+int layout_group_first(int group);   // the group's first car (list index), or -1
 int layout_group_kind(int group);   // GroupKind
 
 // Tiles are made ahead one per frame: `poke` is called (UI thread) when another pass is wanted, and the mod

@@ -52,6 +52,9 @@ std::wstring text(Text t) {
     case kTextAddFavorite: return wide(FH2_TR(g_api, g_mod, "menu.AddFavorite", "ADD AS FAVORITE"));
     // L10N(max=30): in My Cars' "Select an Action" menu, on a favorite car: unmark it, in capitals
     case kTextRemoveFavorite: return wide(FH2_TR(g_api, g_mod, "menu.RemoveFavorite", "REMOVE FROM FAVORITES"));
+    // L10N(max=30): the help bar's View prompt on the car pages, and the title of the pop-up it opens (the page's
+    // manufacturers, or its other groups): choose one to go to its cars
+    case kTextJumpToMake: return wide(FH2_TR(g_api, g_mod, "prompt.JumpToManufacturer", "Jump to manufacturer"));
     }
     return L"";
 }

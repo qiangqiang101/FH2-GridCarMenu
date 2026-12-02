@@ -8,6 +8,7 @@
 #include "layout.hpp"
 #include "favorites.hpp"
 #include "texts.hpp"
+#include "make_jump.hpp"
 #include "fh2mod_l10n.h"
 
 #include <windows.h>
@@ -241,6 +242,9 @@ int get_selected_index(void* list) {
     release_obj(out);
     return idx;
 }
+
+// make_jump.cpp's pick: the selection change it makes puts its group in the first column.
+void arm_jump() { InterlockedExchange(&g_jump_armed, 1); }
 
 // The car page that's open, or null (favorites.cpp makes its list again).
 void* car_page() { return g_page_obj && car_page_alive() ? g_page_obj : nullptr; }
@@ -506,6 +510,7 @@ DWORD WINAPI hook_thread(LPVOID) {
     if (p1 && p2) g_api->enable_hooks(g_mod, p1), g_api->enable_hooks(g_mod, p2);
     if (hooked) g_api->enable_hooks(g_mod, nullptr);   // the layout's hooks
     gcm::favorites_install(base);
+    gcm::make_jump_install(base);
     return 0;
 }
 
@@ -708,6 +713,7 @@ FH2MOD_EXPORT int fh2mod_init(const FH2ModApi* api) {
                   "use the DWrite.dll that comes with GridCarMenu", api->api_version);
         add_tab_texts(api);
         gcm::favorites_init(api, g_mod, g_ini.c_str(), &logf, &car_page);
+        gcm::make_jump_init(api, g_mod, api->azimuth_dir, g_ini.c_str(), {&car_page, &arm_jump, &logf});
         if (api->api_version >= 7)
             if (HANDLE t = CreateThread(nullptr, 0, hook_thread, nullptr, 0, nullptr)) CloseHandle(t);
     } else {

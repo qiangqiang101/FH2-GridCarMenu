@@ -1,0 +1,126 @@
+<Page x:Class="ForzaUI.Scenes.Anthem.A_MessageBox"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+      xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+      mc:Ignorable="d"
+      xmlns:local="clr-namespace:ForzaUI"
+      Style="{StaticResource A_Style_Page_Generic}"
+      DataContext="{Binding RelativeSource={RelativeSource Self}}">
+    
+      <local:UIPageTransitionManager.TransitionManager>
+          <local:UIPageTransitionManager AudioEventInTowards="/Master/UI/PopUpMenu/HZ2_SFX_HUD_PopUpMenu_Open_01"
+                                       AudioEventOutTowards="/Master/UI/PopUpMenu/HZ2_SFX_HUD_PopUpMenu_Close_01"
+                                       DurationSpread="{StaticResource A_Duration_Transition_Spread}" 
+                                       TransitionDelay="{StaticResource A_Duration_Transition_Delay}"/>
+      </local:UIPageTransitionManager.TransitionManager>
+
+    <Page.Resources>
+        <ResourceDictionary>
+            <!--
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/Resources/Anthem/Shared_TextMenus.xaml" />
+                <ResourceDictionary Source="/Resources/Anthem/Shared_Bars.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+            -->
+            <local:StringVisConverter x:Key="A_StringVisConverter_Message" />
+
+
+            <!-- GridCarMenu's Jump to manufacturer (EO_MakeMenu: Extra Options leaves a page with that name alone) -->
+            <!-- The game's menu item (A_Style_ListBoxItem_TextMenu_Default: the Filter list's, with its pop-out and colour
+                 on focus), as a tile; its name centred -->
+            <DataTemplate x:Key="GCM_MakeName">
+                <local:FZTextBlock Text="{Binding Text, Converter={StaticResource A_StringToUpper}}"
+                                   Style="{StaticResource A_Style_FZTextBlock_OptionText}" HorizontalAlignment="Center" />
+            </DataTemplate>
+            <Style x:Key="GCM_MakeTile" TargetType="{x:Type ListBoxItem}" BasedOn="{StaticResource A_Style_ListBoxItem_TextMenu_Default}">
+                <Setter Property="Width" Value="348" />
+                <Setter Property="Height" Value="50" />
+                <Setter Property="Margin" Value="2" />
+                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            </Style>
+
+            <!-- Extra Options' Jump to manufacturer (its rim picker in Rim Style: Y), as its fh2/manufacturer_jump_xaml.h adds it to
+                 this page: on while its EOMakeGrid is True. Extra Options leaves this page alone (EO_MakeMenu is in it), so it's here. -->
+            <Style x:Key="EO_MakeThumb" TargetType="Thumb"><Setter Property="Focusable" Value="False"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Thumb"><Border CornerRadius="3" Background="#FFCDCDCD"/></ControlTemplate></Setter.Value></Setter></Style>
+            <Style x:Key="EO_MakeScrollBar" TargetType="ScrollBar"><Setter Property="Focusable" Value="False"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ScrollBar"><Grid Width="1416" Height="8" SnapsToDevicePixels="True"><Border CornerRadius="3" Background="#665A646A"/><Track x:Name="PART_Track" Orientation="Horizontal" IsDirectionReversed="False" Minimum="{TemplateBinding Minimum}" Maximum="{TemplateBinding Maximum}" Value="{TemplateBinding Value}" ViewportSize="{TemplateBinding ViewportSize}" SnapsToDevicePixels="True"><Track.Thumb><Thumb MinWidth="36" Height="8" Style="{StaticResource EO_MakeThumb}"/></Track.Thumb></Track></Grid></ControlTemplate></Setter.Value></Setter></Style>
+            <Style x:Key="EO_MakeScrollViewer" TargetType="ScrollViewer"><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ScrollViewer"><Grid Width="1440" Height="720" UseLayoutRounding="True" SnapsToDevicePixels="True"><Grid.RowDefinitions><RowDefinition Height="688"/><RowDefinition Height="32"/></Grid.RowDefinitions><ScrollContentPresenter x:Name="PART_ScrollContentPresenter" Content="{TemplateBinding Content}" CanContentScroll="{TemplateBinding CanContentScroll}" ClipToBounds="True"/><ScrollBar x:Name="PART_HorizontalScrollBar" Grid.Row="1" Width="1416" Height="8" Margin="12,16,12,8" Orientation="Horizontal" Minimum="0" Maximum="{TemplateBinding ScrollableWidth}" Value="{TemplateBinding HorizontalOffset}" ViewportSize="{TemplateBinding ViewportWidth}" Visibility="{TemplateBinding ComputedHorizontalScrollBarVisibility}" Style="{StaticResource EO_MakeScrollBar}"/></Grid></ControlTemplate></Setter.Value></Setter></Style>
+            <Style x:Key="EO_MakeItem" TargetType="ListBoxItem"><Setter Property="Width" Value="238"/><Setter Property="Height" Value="170"/><Setter Property="Margin" Value="0,0,2,2"/><Setter Property="FocusVisualStyle" Value="{x:Null}"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ListBoxItem"><Border x:Name="Tile" Background="#FF252E34" BorderThickness="0,0,0,6" BorderBrush="Transparent"><Grid><Grid.RowDefinitions><RowDefinition Height="128"/><RowDefinition/></Grid.RowDefinitions><local:FZMaterial x:Name="CarLogo" ImageSource="{Binding EOMakeCar.ManufacturerIcon}" Stretch="Uniform" Margin="20,12,20,6"/><local:FZMaterial x:Name="RimLogo" Visibility="Collapsed" ImageSource="{Binding EOMakeLogo}" Stretch="Uniform" Margin="20,12,20,6"/><local:FZTextBlock x:Name="MakerName" Grid.Row="1" Text="{Binding EOMakeLabel}" Style="{StaticResource A_Style_FZTextBlock_Body_Tight}" Color="#FFF5F5F5" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="6,0"/></Grid></Border><ControlTemplate.Triggers><DataTrigger Binding="{Binding EOMakeRim}" Value="True"><Setter TargetName="CarLogo" Property="Visibility" Value="Collapsed"/><Setter TargetName="RimLogo" Property="Visibility" Value="Visible"/></DataTrigger><Trigger Property="IsSelected" Value="True"><Setter TargetName="Tile" Property="BorderBrush" Value="#FFFF4C14"/><Setter TargetName="Tile" Property="Background" Value="#FF414E57"/></Trigger><DataTrigger Binding="{Binding EOMakeAftermarket}" Value="True"><Setter TargetName="Tile" Property="Background" Value="#FFFFFFFF"/><Setter TargetName="MakerName" Property="Color" Value="#FF252E34"/></DataTrigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style>
+            <Style x:Key="GCM_MakeFrame" TargetType="ContentControl" BasedOn="{StaticResource A_Style_ContentControl_ScreenTilt}"><Style.Triggers><DataTrigger Binding="{Binding EOMakeGrid}" Value="True"><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ContentControl"><ContentPresenter Content="{TemplateBinding Content}" ContentTemplate="{TemplateBinding ContentTemplate}"/></ControlTemplate></Setter.Value></Setter></DataTrigger></Style.Triggers></Style>
+            <Style x:Key="GCM_MakeMenu" TargetType="{x:Type local:CommonListBox}" BasedOn="{StaticResource A_Style_ListBox_TextMenu_Default}">
+                <Style.Triggers>
+                    <DataTrigger Binding="{Binding FH2Mod_Text_GridCarMenu_Picker}" Value="1">
+                        <Setter Property="Width" Value="1440" />
+                        <Setter Property="MaxHeight" Value="648" />
+                        <Setter Property="ItemContainerStyle" Value="{StaticResource GCM_MakeTile}" />
+                        <Setter Property="ItemTemplate" Value="{StaticResource GCM_MakeName}" />
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="{x:Type local:CommonListBox}">
+                                    <!-- The game's menu scroll bar (the Filter list's), beside the grid when it doesn't fit -->
+                                    <ScrollViewer Style="{StaticResource A_Style_ScrollViewer_TextMenu}" MaxHeight="648" Focusable="False"
+                                                  CanContentScroll="False" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                                        <WrapPanel Orientation="Horizontal" Width="1408" Margin="50,0,50,0" HorizontalAlignment="Center"
+                                                   IsItemsHost="True" Focusable="False" />
+                                    </ScrollViewer>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding EOMakeGrid}" Value="True"><Setter Property="Width" Value="1440"/><Setter Property="MaxWidth" Value="1440"/><Setter Property="Height" Value="720"/><Setter Property="ScrollViewer.CanContentScroll" Value="False"/><Setter Property="ItemContainerStyle" Value="{StaticResource EO_MakeItem}"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="{x:Type local:CommonListBox}"><ScrollViewer Width="1440" Height="720" Focusable="False" UseLayoutRounding="True" SnapsToDevicePixels="True" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" CanContentScroll="False" Style="{StaticResource EO_MakeScrollViewer}"><WrapPanel Height="688" Orientation="Vertical" ItemWidth="240" ItemHeight="172" IsItemsHost="True"/></ScrollViewer></ControlTemplate></Setter.Value></Setter></DataTrigger>
+                </Style.Triggers>
+            </Style>
+            <Style x:Key="GCM_MakeDialog" TargetType="StackPanel" BasedOn="{StaticResource A_Style_FrameworkElement_DefaultTransition_0}">
+                <Setter Property="Width" Value="550" />
+                <Style.Triggers>
+                    <DataTrigger Binding="{Binding FH2Mod_Text_GridCarMenu_Picker}" Value="1">
+                        <Setter Property="Width" Value="1440" />
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding EOMakeGrid}" Value="True"><Setter Property="Width" Value="1440"/></DataTrigger>
+                </Style.Triggers>
+            </Style>
+        </ResourceDictionary>
+    </Page.Resources>
+
+    <Grid Style="{StaticResource A_Style_ScreenSize}">
+        <local:FZMaterialGlassCapture />
+        <local:FZMaterial Color="{StaticResource A_Color_ClearGlass}" Preset="{DynamicResource A_FZMaterialPresetGlass_ScreenBlurMedium}"/>
+
+        <!-- Bars -->
+        <ContentControl x:Name="BottomBar" Style="{StaticResource A_Style_ButtonBar}">
+            <local:ControllerButtonPanel x:Name="HelpPanel"
+                                         Layout="RightToLeft"
+                                         HorizontalAlignment="Left"
+                                         VerticalAlignment="Bottom"
+                                         Background="{x:Null}">
+            </local:ControllerButtonPanel>
+        </ContentControl>
+
+        <ContentControl Style="{StaticResource GCM_MakeFrame}" Focusable="False">
+            <StackPanel x:Name="MainContent"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        Style="{StaticResource GCM_MakeDialog}" >
+                <Border Margin="0,0,0,30"
+                        Style="{StaticResource A_Style_BlankVisualStyle}">
+                    <local:FZTextBlock Text="{Binding Title, Converter={StaticResource A_StringToUpper}}"
+                                       Style="{StaticResource A_Style_FZTextBlock_Heading_Large_Tight}"
+                                       Color="{StaticResource A_Color_Header_Text}" />
+                </Border>
+                <local:FZMaterial Style="{StaticResource A_Style_FZMaterial_Panel_Background}"
+                                  Visibility="{Binding Message, Converter={StaticResource A_StringVisConverter_Message}}"
+                                  Margin="0,0,0,6">
+                    <Border Margin="20">
+                        <local:FZTextBlock Text="{Binding Message}"
+                                           Color="{StaticResource A_Color_SubHeader_Text}"
+                                           Style="{StaticResource A_Style_FZTextBlock_Body_Tight}"
+                                           TextWrapping="Wrap" />
+                    </Border>
+                </local:FZMaterial>
+                <local:CommonListBox x:Name="Menu"
+                                     Style="{StaticResource GCM_MakeMenu}"
+                                     ItemsSource="{Binding Collection}" />
+            </StackPanel>
+        </ContentControl>
+    </Grid>
+</Page>

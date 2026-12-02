@@ -10,7 +10,7 @@ namespace gcm {
 
 enum Text {
     kTextBuyCar, kTextAllCars, kTextCurrentCar, kTextRecommended, kTextOtherCars, kTextUnder10K,
-    kTextUnowned, kTextFavorites, kTextAddFavorite, kTextRemoveFavorite
+    kTextUnowned, kTextFavorites, kTextAddFavorite, kTextRemoveFavorite, kTextJumpToMake
 };
 
 // From fh2mod_init, right after register_mod: the translations.

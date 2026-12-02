@@ -42,21 +42,6 @@ std::mutex g_mu;
 std::unordered_set<std::wstring> g_favs;   // the favorite cars' keys (car_key)
 
 // ---- the game's text -----------------------------------------------------------------------------
-void loc_release(void* s) {
-    if (s) (*reinterpret_cast<void (***)(void*)>(s))[3](s);   // IDisplayString Release (vtable +0x18)
-}
-// A display string of our own text: a CUserString (vtable game+0x2EB0EA0; text +0x08, its capacity +0x10, references
-// +0x14), filled by game+0x12467B0(string, text, -1). With one reference, for loc_release.
-void* user_string(const std::wstring& text) {
-    auto* s = static_cast<char*>(reinterpret_cast<void* (*)(size_t)>(g_b + 0x3229C0)(0x18));
-    if (!s) return nullptr;
-    *reinterpret_cast<void**>(s)      = g_b + 0x2EB0EA0;
-    *reinterpret_cast<void**>(s + 8)  = nullptr;
-    *reinterpret_cast<uint64_t*>(s + 0x10) = 0;
-    reinterpret_cast<void (*)(void*, const wchar_t*, int)>(g_b + 0x12467B0)(s, text.c_str(), -1);
-    (*reinterpret_cast<void (***)(void*)>(s))[2](s);   // AddRef
-    return s;
-}
 
 // ---- which car ------------------------------------------------------------------------------------
 using GetIntFn = int (*)(void* record, const char* column);
@@ -304,6 +289,23 @@ bool favorites_install(char* base) {
     }
     for (FH2Hook* h : made) g_api->enable_hooks(g_mod, h);
     return true;
+}
+
+// ---- display strings (favorites.hpp) ----
+void loc_release(void* s) {
+    if (s) (*reinterpret_cast<void (***)(void*)>(s))[3](s);   // IDisplayString Release (vtable +0x18)
+}
+// A display string of our own text: a CUserString (vtable game+0x2EB0EA0; text +0x08, its capacity +0x10, references
+// +0x14), filled by game+0x12467B0(string, text, -1). With one reference, for loc_release.
+void* user_string(const std::wstring& text) {
+    auto* s = static_cast<char*>(reinterpret_cast<void* (*)(size_t)>(g_b + 0x3229C0)(0x18));
+    if (!s) return nullptr;
+    *reinterpret_cast<void**>(s)      = g_b + 0x2EB0EA0;
+    *reinterpret_cast<void**>(s + 8)  = nullptr;
+    *reinterpret_cast<uint64_t*>(s + 0x10) = 0;
+    reinterpret_cast<void (*)(void*, const wchar_t*, int)>(g_b + 0x12467B0)(s, text.c_str(), -1);
+    (*reinterpret_cast<void (***)(void*)>(s))[2](s);   // AddRef
+    return s;
 }
 
 } // namespace gcm

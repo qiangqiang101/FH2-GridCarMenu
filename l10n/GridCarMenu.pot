@@ -6,48 +6,72 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "X-Domain: GridCarMenu\n"
 
-#: src/gridcarmenu.cpp:666
+#: src/gridcarmenu.cpp:671
 #, max-length:450
 msgctxt "mod.description"
 msgid "Shows the Autoshow and My Cars as a grid of car tiles instead of a single row."
 msgstr ""
 
 #. the switch that turns the mod on and off (the mod's name)
-#: src/gridcarmenu.cpp:678
+#: src/gridcarmenu.cpp:683
 #, max-length:30
 msgctxt "row.Grid.label"
 msgid "Grid Car Menu"
 msgstr ""
 
-#: src/gridcarmenu.cpp:679
+#: src/gridcarmenu.cpp:684
 #, max-length:450
 msgctxt "row.Grid.description"
 msgid "Autoshow and My Cars as a grid of tiles."
 msgstr ""
 
 #. the car's picture on the tiles: seen from the front / from the side
-#: src/gridcarmenu.cpp:687
+#: src/gridcarmenu.cpp:692
 #, max-length:12
 msgctxt "row.Picture.choice.0"
 msgid "Front"
 msgstr ""
 
-#: src/gridcarmenu.cpp:688
+#: src/gridcarmenu.cpp:693
 #, max-length:12
 msgctxt "row.Picture.choice.1"
 msgid "Side"
 msgstr ""
 
-#: src/gridcarmenu.cpp:692
+#: src/gridcarmenu.cpp:697
 #, max-length:30
 msgctxt "row.Picture.label"
 msgid "Car pictures"
 msgstr ""
 
-#: src/gridcarmenu.cpp:693
+#: src/gridcarmenu.cpp:698
 #, max-length:450
 msgctxt "row.Picture.description"
 msgid "The picture of each car on the tiles: from the front, or from the side."
+msgstr ""
+
+#. which mod's Jump to manufacturer the car pages use
+#: src/make_jump.cpp:527
+#, max-length:12
+msgctxt "row.JumpToManufacturer.choice.0"
+msgid "Grid Car Menu"
+msgstr ""
+
+#: src/make_jump.cpp:528
+#, max-length:12
+msgctxt "row.JumpToManufacturer.choice.1"
+msgid "Extra Options"
+msgstr ""
+
+#: src/make_jump.cpp:532
+#, max-length:30
+msgctxt "row.JumpToManufacturer.label"
+msgid "Jump to manufacturer"
+msgstr ""
+
+#: src/make_jump.cpp:533
+msgctxt "row.JumpToManufacturer.description2"
+msgid "Which Jump to manufacturer the car pages (View) and Rim Style (Y) use: Grid Car Menu's, a grid of the page's groups or rim makers, or Extra Options' own."
 msgstr ""
 
 #. the group tab of the page's "Purchase car" / "Rental cars" button, in capitals as the game's tabs
@@ -120,8 +144,13 @@ msgctxt "menu.RemoveFavorite"
 msgid "REMOVE FROM FAVORITES"
 msgstr ""
 
+#: src/texts.cpp:57
+msgctxt "prompt.JumpToManufacturer"
+msgid "Jump to manufacturer"
+msgstr ""
+
 #. the group tab of the cars of a decade (sorted by year); {decade} is its first year, as 1990
-#: src/texts.cpp:61
+#: src/texts.cpp:64
 #, max-length:18
 msgctxt "tab.Decade"
 msgid "{decade}s"

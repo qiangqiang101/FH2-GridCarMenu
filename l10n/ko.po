@@ -74,3 +74,15 @@ msgstr "즐겨찾기에서 제거"
 msgctxt "tab.AllCars"
 msgid "ALL CARS"
 msgstr "모든 자동차"
+
+msgctxt "prompt.JumpToManufacturer"
+msgid "Jump to manufacturer"
+msgstr "제조사로 이동"
+
+msgctxt "row.JumpToManufacturer.label"
+msgid "Jump to manufacturer"
+msgstr "제조사로 이동"
+
+msgctxt "row.JumpToManufacturer.description2"
+msgid "Which Jump to manufacturer the car pages (View) and Rim Style (Y) use: Grid Car Menu's, a grid of the page's groups or rim makers, or Extra Options' own."
+msgstr "자동차 페이지 (View)와 휠 스타일 (Y)에서 사용할 제조사로 이동: Grid Car Menu의 것 (그룹 또는 휠 제조사의 격자) 또는 Extra Options의 것."

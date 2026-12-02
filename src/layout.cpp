@@ -623,6 +623,11 @@ std::wstring layout_group_name(int group) {
     return g_groups[static_cast<size_t>(group)].name;
 }
 
+int layout_group_first(int group) {
+    if (!g_active || group < 0 || group >= static_cast<int>(g_groups.size())) return -1;
+    return g_groups[static_cast<size_t>(group)].first;
+}
+
 int layout_group_kind(int group) {
     if (!g_active || group < 0 || group >= static_cast<int>(g_groups.size())) return kGroupCars;
     return g_groups[static_cast<size_t>(group)].kind;

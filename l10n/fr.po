@@ -74,3 +74,15 @@ msgstr "SUPPRIMER DES FAVORIS"
 msgctxt "tab.AllCars"
 msgid "ALL CARS"
 msgstr "TOUTES LES VOITURES"
+
+msgctxt "prompt.JumpToManufacturer"
+msgid "Jump to manufacturer"
+msgstr "Aller au constructeur"
+
+msgctxt "row.JumpToManufacturer.label"
+msgid "Jump to manufacturer"
+msgstr "Aller au constructeur"
+
+msgctxt "row.JumpToManufacturer.description2"
+msgid "Which Jump to manufacturer the car pages (View) and Rim Style (Y) use: Grid Car Menu's, a grid of the page's groups or rim makers, or Extra Options' own."
+msgstr "Le Aller au constructeur utilisé par les pages de voitures (View) et le style de jantes (Y) : celui de Grid Car Menu, une grille des groupes ou des fabricants de jantes, ou celui d'Extra Options."

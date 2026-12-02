@@ -74,3 +74,15 @@ msgstr "從「我的最愛」中移除"
 msgctxt "tab.AllCars"
 msgid "ALL CARS"
 msgstr "所有車輛"
+
+msgctxt "prompt.JumpToManufacturer"
+msgid "Jump to manufacturer"
+msgstr "跳至製造商"
+
+msgctxt "row.JumpToManufacturer.label"
+msgid "Jump to manufacturer"
+msgstr "跳至製造商"
+
+msgctxt "row.JumpToManufacturer.description2"
+msgid "Which Jump to manufacturer the car pages (View) and Rim Style (Y) use: Grid Car Menu's, a grid of the page's groups or rim makers, or Extra Options' own."
+msgstr "車輛頁面 (View) 和輪圈樣式 (Y) 使用的跳至製造商：Grid Car Menu 的 (群組或輪圈製造商的格狀排列) 或 Extra Options 的。"
