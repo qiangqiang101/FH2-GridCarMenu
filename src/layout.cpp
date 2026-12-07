@@ -6,6 +6,7 @@
 #include <windows.h>
 
 #include <algorithm>
+#include <cstdio>
 #include <cstring>
 #include <cstdarg>
 #include <string>
@@ -370,10 +371,12 @@ int slot_of(int index) {
 // ---- The hooks --------------------------------------------------------------------------------------------
 float g_last_off = -1.0f;
 void (*g_on_scrolled)() = nullptr;
+void slide_laid_out(float off);   // below: a slide waiting for the panel to lay out at its offset starts
 void check_scrolled(void* panel) {
     const float off = *reinterpret_cast<float*>(static_cast<char*>(panel) + 0x274);
     if (off != g_last_off) {
         g_last_off = off;
+        slide_laid_out(off);
         if (g_on_scrolled) g_on_scrolled();   // which tiles are cut by the edge has changed
     }
 }
@@ -538,7 +541,58 @@ void layout_set_on_built(void (*fn)()) { g_on_built = fn; }
 void layout_set_on_unsorted(void (*fn)()) { g_on_unsorted = fn; }
 
 
+// ---- Scrolling, animated --------------------------------------------------------------------------------
+// The panel's scrolls jump. GridCarMenu's own (the D-pad's reveal, LB/RB's group to the left edge) still set the
+// offset at once, so the game finds the tile it then focuses in view as before, and are "armed": right after the
+// focus (layout_scroll_start) the offset is put back where it was shown and slid to where it went, easing out over
+// kScrollMs, a step each frame of the grid's update (layout_scroll_step). Further than kAnimateWithin (a far jump,
+// through tiles not made yet: 10-15 ms each) it just jumps, as before.
+constexpr double kScrollMs     = 300.0;   // 220 with a cubic ease read as a jump (two thirds of it in the first frames)
+constexpr float kAnimateWithin = 1500.0f;
+bool g_anim  = false;   // sliding from g_from to g_to, since g_t0
+float g_from = 0, g_to = 0;
+double g_t0  = 0;
+bool g_armed = false;   // a scroll set at once, to be slid from g_armed_from
+float g_armed_from = 0;
+
+double now_ms() {
+    LARGE_INTEGER f, t;
+    QueryPerformanceFrequency(&f);
+    QueryPerformanceCounter(&t);
+    return 1000.0 * static_cast<double>(t.QuadPart) / static_cast<double>(f.QuadPart);
+}
+float shown_offset() { return *reinterpret_cast<float*>(static_cast<char*>(g_panel) + 0x274); }
 // The panel's IScrollInfo (at +0x1F0), slot 23: SetHorizontalOffset(iface, float), which clamps it to the extent.
+void set_offset(float x) {
+    char* iface = static_cast<char*>(g_panel) + 0x1F0;
+    using SetFn = void (*)(void*, float);
+    (*reinterpret_cast<SetFn**>(iface))[23](iface, x);
+}
+// Where the grid is going: decisions (which column is first) are made from there, not from mid-slide.
+bool g_waiting = false;   // a slide armed, its shift waiting for the panel to lay out at the new offset
+float target_offset() { return shown_offset(); }   // the offset is always where it's going; the shift is the slide
+float g_shift = 0;                                  // the panel drawn this far right of its offset (the slide)
+void (*g_on_shift)() = nullptr;                     // the shift changed: the page texts read again
+void set_shift(float x) {
+    if (x == g_shift) return;
+    g_shift = x;
+    if (g_on_shift) g_on_shift();
+}
+namespace {   // (declared in the namespace above, for check_scrolled)
+void slide_laid_out(float off) {
+    if (!g_anim || !g_waiting || off != g_to) return;
+    g_waiting = false;
+    g_t0      = now_ms();
+    set_shift(g_to - g_from);   // drawn where it was, from the frame the jump is
+}
+} // namespace
+void arm_scroll() {
+    // from what's on screen now (mid-slide: the offset less the shift); a second scroll before the start: still that
+    if (!g_armed) g_armed_from = shown_offset() - g_shift;
+    g_armed = true;
+    g_anim  = false;
+}
+
 // The width of the four whole columns the grid shows (of its 1396 px): the D-pad keeps the selected car in them, so
 // the half column at the right edge is always the next one.
 constexpr float kClearWidth = 1235.0f;
@@ -547,7 +601,7 @@ bool layout_reveal(int index) {
     if (!g_active || !g_panel || index < 0 || index >= static_cast<int>(g_slot.size()) || g_tight.empty()) return false;
     __try {
         const float cw  = reinterpret_cast<FloatFn>(g_base + 0x1432C70)(g_panel);   // ChildWidth
-        const float off = *reinterpret_cast<float*>(static_cast<char*>(g_panel) + 0x274);
+        const float off = target_offset();
         if (cw <= 0) return false;
         const int col = g_slot[static_cast<size_t>(index)] / g_rows;
         const float x = col_x(col, cw);
@@ -563,9 +617,8 @@ bool layout_reveal(int index) {
         } else {
             return false;
         }
-        char* iface = static_cast<char*>(g_panel) + 0x1F0;
-        using SetFn = void (*)(void*, float);
-        (*reinterpret_cast<SetFn**>(iface))[23](iface, to);
+        arm_scroll();
+        set_offset(to);
         return true;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         return false;
@@ -578,9 +631,8 @@ bool layout_scroll_to_column_of(int index) {
         const float cw = reinterpret_cast<FloatFn>(g_base + 0x1432C70)(g_panel);   // ChildWidth
         if (cw <= 0) return false;
         const int col = g_slot[static_cast<size_t>(index)] / g_rows;
-        char* iface   = static_cast<char*>(g_panel) + 0x1F0;
-        using SetFn   = void (*)(void*, float);
-        (*reinterpret_cast<SetFn**>(iface))[23](iface, col_x(col, cw));
+        arm_scroll();
+        set_offset(col_x(col, cw));
         return true;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         return false;
@@ -595,6 +647,8 @@ void layout_set_grid(void* grid) {
     g_cache.clear();
     g_recs.clear();
     g_last_off = -1.0f;
+    g_anim = g_armed = g_waiting = false;
+    set_shift(0);
     g_grid   = grid;
     g_arranged_height = 0;
     g_dirty  = true;
@@ -653,5 +707,51 @@ int layout_neighbour(int index, int dcol, int drow) {
     }
     return -1;
 }
+
+void layout_scroll_start() {
+    if (!g_armed) return;
+    g_armed = false;
+    if (!g_panel) return;
+    __try {
+        const float to = shown_offset(), from = g_armed_from;   // where it went (clamped), where it was on screen
+        const float d  = to - from;
+        if (d > -0.5f && d < 0.5f) return set_shift(0);
+        if (d > kAnimateWithin || d < -kAnimateWithin) return set_shift(0);   // far: a jump
+        // the shift waits for the panel to lay its tiles out at the new offset (slide_laid_out): the panel draws the jump
+        // some frames late, and a shift drawn before it threw the tiles the other way first
+        g_from = from, g_to = to, g_t0 = now_ms();
+        g_anim = true, g_waiting = true;
+        if (g_last_off == to) slide_laid_out(to);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        g_anim = false;
+    }
+}
+
+bool layout_scroll_sliding() { return g_anim; }
+
+bool layout_scroll_step() {
+    if (!g_anim) return false;
+    if (!g_panel) {
+        g_anim = false;
+        set_shift(0);
+        return false;
+    }
+    if (g_waiting) {
+        if (now_ms() - g_t0 < 150.0) return true;   // not laid out yet (none comes if nothing moved): start anyway
+        slide_laid_out(g_to);
+    }
+    const double t = (now_ms() - g_t0) / kScrollMs;
+    if (t >= 1.0) {
+        g_anim = false;
+        set_shift(0);
+        return false;
+    }
+    const double e = 1.0 - (1.0 - t) * (1.0 - t);   // ease out (quadratic)
+    set_shift(static_cast<float>((1.0 - e) * (g_to - g_from)));
+    return true;
+}
+
+float layout_shift() { return g_shift; }
+void layout_set_on_shift(void (*fn)()) { g_on_shift = fn; }
 
 } // namespace gcm

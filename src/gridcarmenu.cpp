@@ -15,6 +15,7 @@
 
 #include <cstdarg>
 #include <cstdint>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <string>
@@ -171,6 +172,38 @@ void drop_held() {
     }
 }
 
+// A closed page's holds are let go later, not when the hooks notice it closed: they notice in the middle of the game's
+// own call on the page or its grid (CommonListBox::Update on the grid, DispatchCommand on the page), and with our
+// hold the last one left, letting go there freed the grid under that call (the game crashed reading it, on closing
+// the car page). So they're kept a moment (kStaleMs) and let go from the next list update that isn't on one of them.
+void* g_stale[3]      = {};   // page, list, grid
+ULONGLONG g_stale_at  = 0;
+constexpr ULONGLONG kStaleMs = 500;
+
+void drop_stale() {
+    void* stale[3] = {g_stale[0], g_stale[1], g_stale[2]};
+    g_stale[0] = g_stale[1] = g_stale[2] = nullptr;
+    for (int i = 2; i >= 0; --i) {
+        __try { release_obj(stale[i]); } __except (EXCEPTION_EXECUTE_HANDLER) {}
+    }
+}
+
+// The holds set aside to let go later (any set aside before go now: that page's calls are long over).
+void set_held_aside() {
+    drop_stale();
+    for (int i = 0; i < 3; ++i) g_stale[i] = g_held[i], g_held[i] = nullptr;
+    g_stale_at = GetTickCount64();
+}
+
+// From the list update hook: the holds set aside let go, once they've waited and this update isn't on one of them.
+void drop_stale_if_due(void* updatable) {
+    if (!g_stale[0] && !g_stale[1] && !g_stale[2]) return;
+    if (GetTickCount64() - g_stale_at < kStaleMs) return;
+    for (void* o : g_stale)
+        if (o && updatable == static_cast<char*>(o) + 0x280) return;
+    drop_stale();
+}
+
 // The UI-thread hooks call this first: false (and GridCarMenu forgets the page) once the game has let go of it.
 bool car_page_alive() {
     void* page = g_page_obj;
@@ -186,7 +219,7 @@ bool car_page_alive() {
     InterlockedExchange(&g_tab_frames, 0);
     InterlockedExchange(&g_jump_armed, 0);
     gcm::layout_set_grid(nullptr);
-    drop_held();
+    set_held_aside();   // not let go here: see g_stale
     return false;
 }
 
@@ -203,6 +236,7 @@ void* setup_detour(void* page) {
     hold(list);
     hold(grid);
     drop_held();
+    drop_stale();
     g_held[0] = page;
     g_held[1] = list;
     g_held[2] = grid;
@@ -335,6 +369,7 @@ void tabs_follow_safe() {
 }
 
 uint64_t update_detour(void* updatable) {
+    drop_stale_if_due(updatable);
     void* grid      = (g_page_obj && car_page_alive()) ? g_grid : nullptr;
     const bool ours = grid && updatable == static_cast<char*>(grid) + 0x280;
     if (ours && InterlockedExchange(&g_tick_pending, 0)) gcm::layout_tick();
@@ -344,8 +379,11 @@ uint64_t update_detour(void* updatable) {
         InterlockedDecrement(&g_tab_frames);
         tabs_follow_safe();
     }
+    if (ours) gcm::layout_scroll_step();
     const uint64_t r = g_update_orig(updatable);
+    if (ours) gcm::layout_scroll_start();   // a sync's LB/RB scroll (do_sync above): slid there, the focus taken
     if (tabs && g_tab_frames > 0) poke_tick();   // the update unregisters the grid: again next frame
+    else if (ours && gcm::layout_scroll_sliding()) poke_tick();   // the slide's next step
     if (ours && InterlockedExchange(&g_sort_pending, 0)) apply_sort();
     return r;
 }
@@ -394,8 +432,12 @@ bool navigate(int id) {
     const int target = gcm::layout_neighbour(cur, dcol, drow);
     if (target >= 0 && target != cur) {
         gcm::layout_set_focus(target);
-        gcm::layout_reveal(target);   // a tile that isn't made yet can't take the focus
+        const bool scrolled = gcm::layout_reveal(target);   // a tile that isn't made yet can't take the focus
         reinterpret_cast<FocusFn>(g_base_ + 0x140CA40)(grid, target);
+        if (scrolled) {
+            gcm::layout_scroll_start();   // slid there from where it was
+            poke_tick();
+        }
     }
     return true;
 }
@@ -712,6 +754,21 @@ FH2MOD_EXPORT int fh2mod_init(const FH2ModApi* api) {
         else logf("this FH2 Mod Platform (API %d) is too old for the group tabs and long names (they need API 11); "
                   "use the DWrite.dll that comes with GridCarMenu", api->api_version);
         add_tab_texts(api);
+        // the slide's shift, for the XAML's two transforms (layout.cpp's layout_shift): a coarse part in 32 px steps and the
+        // rest, so each page text keeps to few different values (at most 256 each in a session)
+        if (api->api_version >= 11) {
+            api->add_page_text(g_mod, "GridCarMenu_SlideX", [](void*, void*, char* out, size_t size) {
+                std::snprintf(out, size, "%d", static_cast<int>(std::lround(gcm::layout_shift() / 32.f)) * 32);
+            }, nullptr);
+            api->add_page_text(g_mod, "GridCarMenu_SlideXFine", [](void*, void*, char* out, size_t size) {
+                const float s = gcm::layout_shift();
+                std::snprintf(out, size, "%d", static_cast<int>(std::lround(s - static_cast<float>(std::lround(s / 32.f)) * 32.f)));
+            }, nullptr);
+            gcm::layout_set_on_shift([] {
+                g_api->page_text_changed(g_mod, "GridCarMenu_SlideX", nullptr);
+                g_api->page_text_changed(g_mod, "GridCarMenu_SlideXFine", nullptr);
+            });
+        }
         gcm::favorites_init(api, g_mod, g_ini.c_str(), &logf, &car_page);
         gcm::make_jump_init(api, g_mod, api->azimuth_dir, g_ini.c_str(), {&car_page, &arm_jump, &logf});
         if (api->api_version >= 7)
