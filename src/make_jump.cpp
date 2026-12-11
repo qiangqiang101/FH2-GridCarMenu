@@ -371,11 +371,6 @@ void tick_safe(void* page, bool rims) {
 }
 
 using UpdateFn = void (*)(void* page);
-UpdateFn g_update_orig = nullptr;
-void update_detour(void* page) {
-    g_update_orig(page);
-    if (g_car_on && page && g_host.car_page && page == g_host.car_page()) tick_safe(page, false);
-}
 
 // Rim Style's update (game+0xEC7170, every upgrade parts page's).
 UpdateFn g_parts_update_orig = nullptr;
@@ -561,20 +556,23 @@ void make_jump_init(const FH2ModApi* api, FH2Mod* mod, const wchar_t* azimuth_di
     if (api->api_version >= 11) api->add_page_text(mod, kPickerText, &picker_text, nullptr);
 }
 
+// The car page's update (gridcarmenu.cpp's hook on game+0xCAE2D0, every car page's), once a frame.
+void make_jump_car_update(void* page) {
+    if (g_car_on && g_b && page) tick_safe(page, false);
+}
+
 bool make_jump_install(char* base) {
-    if (!g_ours) return true;
     g_b = base;
-    FH2Hook* a = g_api->hook_function(g_mod, "CarSelect update (Jump to manufacturer)", base + 0xCAE2D0,
-                                      reinterpret_cast<void*>(&update_detour), reinterpret_cast<void**>(&g_update_orig));
+    if (!g_ours) return true;
     FH2Hook* b = g_api->hook_function(g_mod, "ItemsSelector key down (Jump to manufacturer grid)", base + 0x1417E20,
                                       reinterpret_cast<void*>(&key_detour), reinterpret_cast<void**>(&g_key_orig));
     FH2Hook* c = g_api->hook_function(g_mod, "Upgrade parts update (Rim Style's Jump to manufacturer)", base + 0xEC7170,
                                       reinterpret_cast<void*>(&parts_update_detour), reinterpret_cast<void**>(&g_parts_update_orig));
-    if (!a || !b) {
-        if (g_host.log) g_host.log("Jump to manufacturer: couldn't hook the car pages; it's off");
+    if (!b) {
+        if (g_host.log) g_host.log("Jump to manufacturer: couldn't hook the pop-up's keys; it's off");
+        g_car_on = g_rim_on = false;
         return false;
     }
-    g_api->enable_hooks(g_mod, a);
     g_api->enable_hooks(g_mod, b);
     if (c) g_api->enable_hooks(g_mod, c);
     else if (g_host.log) g_host.log("Jump to manufacturer: couldn't hook Rim Style; Y does nothing there");

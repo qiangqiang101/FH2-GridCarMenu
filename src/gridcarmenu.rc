@@ -9,6 +9,14 @@
 CARSELECT_XAML RCDATA "../xaml/A_CarSelect.xaml"
 // The replacement for UI\Scenes\Anthem\A_MessageBox.xaml (the game's pop-up menus): Jump to manufacturer's grid.
 MESSAGEBOX_XAML RCDATA "../xaml/A_MessageBox.xaml"
+// The replacement for UI\Scenes\Anthem\A_RecommendedDesigns.xaml: the designs as a grid.
+DESIGNS_XAML RCDATA "../xaml/A_RecommendedDesigns.xaml"
+// The replacement for UI\Scenes\Anthem\A_PhotoCuration.xaml: the Photo Gallery as a grid.
+PHOTOS_XAML RCDATA "../xaml/A_PhotoCuration.xaml"
+// The replacement for UI\Scenes\Anthem\A_LoadSave.xaml: the garage's My Designs (and vinyl groups, save design) as a grid.
+LOADSAVE_XAML RCDATA "../xaml/A_LoadSave.xaml"
+// The replacement for UI\Scenes\Anthem\A_CarSelectBarnFinds.xaml: Barn Finds as the car page's grid.
+BARNFINDS_XAML RCDATA "../xaml/A_CarSelectBarnFinds.xaml"
 
 VS_VERSION_INFO VERSIONINFO
 FILEVERSION GRIDCARMENU_VER_MAJOR,GRIDCARMENU_VER_MINOR,GRIDCARMENU_VER_PATCH,0

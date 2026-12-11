@@ -86,3 +86,19 @@ msgstr "Naar fabrikant gaan"
 msgctxt "row.JumpToManufacturer.description2"
 msgid "Which Jump to manufacturer the car pages (View) and Rim Style (Y) use: Grid Car Menu's, a grid of the page's groups or rim makers, or Extra Options' own."
 msgstr "Welke Naar fabrikant gaan de autopagina's (View) en de velgstijl (Y) gebruiken: die van Grid Car Menu, een raster van groepen of velgenmerken, of die van Extra Options."
+
+msgctxt "row.Slide.label"
+msgid "Scroll animation"
+msgstr "Scrollanimatie"
+
+msgctxt "row.Slide.description"
+msgid "The grid of cars and the group tabs slide when they scroll. Off: they move at once."
+msgstr "Het autoraster en de groepstabbladen glijden bij het scrollen. Uit: ze verspringen meteen."
+
+msgctxt "row.Placeholders.label"
+msgid "Empty tile placeholders"
+msgstr "Lege tegels"
+
+msgctxt "row.Placeholders.description"
+msgid "The grid's empty cells show a frosted tile. Turning it on can cost some frame rate."
+msgstr "Lege vakken in het raster tonen een matglazen tegel. Aanzetten kan de framerate verlagen."

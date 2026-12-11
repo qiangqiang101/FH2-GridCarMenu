@@ -11,4 +11,4 @@
                                                  ItemsSource="{Binding Items, ElementName=List}"
                                                  SelectedIndex="{Binding SelectedIndex, ElementName=List, Mode=TwoWay}"
                                                  VerticalAlignment="Top"
-                                                 Height="720" />
+                                                 Width="1396" Height="720" />

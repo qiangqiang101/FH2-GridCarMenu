@@ -89,7 +89,18 @@
             
                             </ControlTemplate.Resources>
                             <!-- 223 high in its 232 px row: the 9 px between rows is the gap between a group's columns too -->
+                            <!-- the grid's scroll jumps (its panel draws a changing offset only once it settles, and takes no
+                                 transform of its own); the slide is this shift of every tile, from where the grid was back to 0
+                                 (GridCarMenu's layout.cpp): a coarse 32 px part and a fine one, as a page text keeps at most
+                                 256 different values. Read once, by the grid's ScrollViewer (BindingProxy.A and B), and taken
+                                 from there by every tile: read by each tile, tiles were left at different shifts -->
                             <Canvas x:Name="OuterContainer" Width="289" Height="223" Margin="8,4,8,5">
+                            <Canvas.RenderTransform>
+                                <TransformGroup>
+                                    <TranslateTransform X="{Binding (local:BindingProxy.A), RelativeSource={RelativeSource AncestorType={x:Type ScrollViewer}}, FallbackValue=0}" />
+                                    <TranslateTransform X="{Binding (local:BindingProxy.B), RelativeSource={RelativeSource AncestorType={x:Type ScrollViewer}}, FallbackValue=0}" />
+                                </TransformGroup>
+                            </Canvas.RenderTransform>
                     <Grid x:Name="ScaledContainer" Width="289" Height="223" RenderTransformOrigin="0.5,0.5" local:ZPanel.ZOffset="0" ClipToBounds="False">
                         <Grid.RenderTransform>
                             <TransformGroup>
@@ -260,6 +271,21 @@
                 </Setter>
             </Style>
 
+            <!-- An empty cell of the grid: the game's frosted empty tile (the carousel's), the size and place of a car's tile -->
+            <Style x:Key="GCM_Style_EmptyTile" TargetType="{x:Type Control}">
+                <Setter Property="Focusable" Value="False"/>
+                <Setter Property="Panel.ZIndex" Value="-10"/>   <!-- behind the cars (the selected one grows over it) -->
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate>
+                            <!-- where a car's picture is: its tile (343 wide) centres the 305 px canvas, 8 px in: 19 + 8 -->
+                            <local:FZMaterial Style="{StaticResource A_Style_FZMaterial_TileEmpty_Background}"
+                                              Width="289" Height="223" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="27,4,0,0" />
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+
             <Style x:Key="GCM_Style_CarGridList" TargetType="{x:Type local:CommonListBox}">
                 <Setter Property="ItemContainerStyle" Value="{StaticResource GCM_Style_ListBoxItem_CarTile}"/>
                 <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
@@ -267,11 +293,15 @@
                 <Setter Property="Template">
                     <Setter.Value>
                         <ControlTemplate TargetType="{x:Type local:CommonListBox}">
-                            <Border Background="{x:Null}" Width="1396" Height="720" VerticalAlignment="Top">
-                                <ScrollViewer Focusable="False" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
-                                    <local:VirtualizingTilePanel Margin="0,12,12,12" Height="696" ChildWidth="305" ChildHeight="232" IsItemsHost="True" />
-                                </ScrollViewer>
-                            </Border>
+                            <local:VirtualizingScrollPanel x:Name="GCM_ScrollPanel" FocusItemIndex="1" ItemWidth="305" ItemHeight="232" IsItemsHost="True" Padding="305,0,0,0" Margin="0,12,0,0"
+                                SlideDuration="0:0:0.267" EmptyItemStyle="{StaticResource GCM_Style_EmptyTile}"
+                                KeyboardNavigation.DirectionalNavigation="Contained"/>
+                            <ControlTemplate.Triggers>
+                                <!-- the "Scroll animation" setting off (GridCarMenu's page text "0"): no slide -->
+                                <DataTrigger Binding="{Binding FH2Mod_Text_GridCarMenu_Slide}" Value="0">
+                                    <Setter TargetName="GCM_ScrollPanel" Property="SlideDuration" Value="0:0:0.001" />
+                                </DataTrigger>
+                            </ControlTemplate.Triggers>
                         </ControlTemplate>
                     </Setter.Value>
                 </Setter>

@@ -6,6 +6,7 @@
 #include <windows.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <cstdarg>
@@ -53,10 +54,13 @@ int g_total_slots = 0;
 constexpr float kTightenBy = 7.0f;
 constexpr float kEndRoom   = 24.0f;   // after the last column   // the tiles' 16 px gap becomes 9 px inside a group
 std::vector<int> g_tight;
-float col_x(int col, float cw) {
-    const int t = col < static_cast<int>(g_tight.size()) ? g_tight[static_cast<size_t>(col)] : (g_tight.empty() ? 0 : g_tight.back());
-    return static_cast<float>(col) * cw - static_cast<float>(t) * kTightenBy;
+// How far left of the panel's place column `col` is drawn (before the first: none; after the last: as the last).
+float tighten(int col) {
+    if (col <= 0 || g_tight.empty()) return 0.0f;
+    const int t = col < static_cast<int>(g_tight.size()) ? g_tight[static_cast<size_t>(col)] : g_tight.back();
+    return static_cast<float>(t) * kTightenBy;
 }
+float col_x(int col, float cw) { return static_cast<float>(col) * cw - tighten(col); }
 // The column whose left edge is at x or before it.
 int col_at(float x, float cw) {
     int lo = 0, hi = static_cast<int>(g_tight.size()) - 1;
@@ -120,6 +124,7 @@ long long boxed_key(void* item, const char* prop, bool text) {
 // The cars' keys, by record: a re-sort or a filter only reads cars not seen before. Cleared when the page opens.
 std::unordered_map<void*, Car> g_cache;
 std::vector<void*> g_recs;   // the records in the order the last layout was built for
+std::unordered_map<void*, int> g_rec_index;   // ... and each one's index (the scroll panel's arrange)
 int g_built_rows = 0;
 
 // 1: read (cars filled), 0: the same records in the same order as last time (nothing to do), -1: failed.
@@ -196,6 +201,7 @@ int read_cars(void* grid, std::vector<Car>& cars) {
         g_cache.emplace(rec, c);
     }
     g_recs.swap(recs);
+    g_rec_index.clear();   // made again from these (the arrange): an old page's records can come back at the same addresses
     g_built_rows = g_rows;
     return 1;
 }
@@ -220,7 +226,7 @@ void build_layout() {
     g_groups.clear();
     g_total_slots = 0;
     if (got < 0) {
-        g_recs.clear();
+        g_recs.clear(), g_rec_index.clear();
         if (g_log) g_log("couldn't read the cars; the grid is laid out without groups");
         return;
     }
@@ -371,12 +377,10 @@ int slot_of(int index) {
 // ---- The hooks --------------------------------------------------------------------------------------------
 float g_last_off = -1.0f;
 void (*g_on_scrolled)() = nullptr;
-void slide_laid_out(float off);   // below: a slide waiting for the panel to lay out at its offset starts
 void check_scrolled(void* panel) {
     const float off = *reinterpret_cast<float*>(static_cast<char*>(panel) + 0x274);
     if (off != g_last_off) {
         g_last_off = off;
-        slide_laid_out(off);
         if (g_on_scrolled) g_on_scrolled();   // which tiles are cut by the edge has changed
     }
 }
@@ -442,10 +446,11 @@ bool on_screen_items(void* panel, int* first, int* last) {
     return true;
 }
 
-// Making a tile costs the game 10-15 ms, so the tiles a few columns either side of the screen are made ahead,
-// one per frame while the menu is idle (layout_tick asks for the next pass), and kept: LB/RB to a nearby group
-// then finds its tiles made. g_lo..g_hi is the range the panel has; only what's on screen is ever made at once.
-constexpr int kAheadColumns = 8;
+// Making a tile costs the game 10-15 ms, so every tile is made ahead, one per frame while the menu is idle
+// (layout_tick asks for the next pass), outwards from the screen, and kept: scrolling (the D-pad held, LB/RB) then
+// finds its tiles made and never stops to make a column (2-3 frames lost mid-slide). g_lo..g_hi is the range the
+// panel has; only what's on screen is ever made at once. kAheadColumns: how far it goes (all of them).
+constexpr int kAheadColumns = 100000;
 int g_lo = -1, g_hi = -1;
 bool g_more = false;
 void* g_panel = nullptr;
@@ -508,7 +513,341 @@ void keep_detour(void* panel, int* first, int* last) {
     if (is_our_panel(panel) && g_active && g_lo >= 0) *first = g_lo, *last = g_hi;
 }
 
+
+// ---- The grid on the game's VirtualizingScrollPanel (its carousel's panel, with its smooth slide) ----------------
+// The panel lays its items out in one row: each at (index - FocusItemIndex) x ItemWidth (its arrange, game+0x1407720),
+// the realized ones those around its scroll position (game+0x142CB60: +0x1F0 first, +0x1F4 last, from the position
+// +0x218, the slot count +0x1F8, the extent +0x208 and the viewport +0x210), its extent count x ItemWidth
+// (game+0x1408CD0), and it slides (an animation of its RenderTransform.X) to the selected item's position
+// (game+0x140A0B0(panel, index)). For the grid, all of that goes by columns: a column is GridCarMenu's (the groups'
+// layout, g_slot), and each car is placed in its row. Its owner (the list) is at +0x220.
+constexpr float kSpW = 305.0f, kSpH = 232.0f;   // the XAML's ItemWidth and ItemHeight
+bool g_placeholders = false;   // the "Placeholders" setting: the empty cells' frosted tiles
+bool sp_ours(void* panel) {
+    return panel && g_grid && *reinterpret_cast<void**>(static_cast<char*>(panel) + 0x220) == g_grid;
+}
+void sp_layout() {
+    if (!g_dirty) return;
+    g_rows = 3;
+    g_arranged_height = 1;   // (rows_for is the tile panel's)
+    build_layout();
+}
+int sp_cols(int count) { return g_active && g_rows > 0 ? (g_total_slots + g_rows - 1) / g_rows : count; }
+int sp_col(int item) {
+    if (item < 0) return item;
+    return g_active && item < static_cast<int>(g_slot.size()) ? g_slot[static_cast<size_t>(item)] / g_rows : item;
+}
+int sp_row(int item) {
+    return g_active && item >= 0 && item < static_cast<int>(g_slot.size()) ? g_slot[static_cast<size_t>(item)] % g_rows : 0;
+}
+int sp_first_of(int col) {   // the first car in a column (or the next column that has one)
+    if (!g_active) return col;
+    for (int t = col * g_rows; t < g_total_slots; ++t)
+        if (g_item_at_slot[static_cast<size_t>(t)] >= 0) return g_item_at_slot[static_cast<size_t>(t)];
+    return static_cast<int>(g_slot.size()) - 1;
+}
+int sp_last_of(int col) {    // the last car in a column (or the one before that has one)
+    if (!g_active) return col;
+    for (int t = std::min(g_total_slots - 1, col * g_rows + g_rows - 1); t >= 0; --t)
+        if (g_item_at_slot[static_cast<size_t>(t)] >= 0) return g_item_at_slot[static_cast<size_t>(t)];
+    return 0;
+}
+
+using SpExtentFn  = float (*)(void* panel, float* size, int count);
+using SpRangeFn   = void (*)(void* panel);
+using SpPosFn     = float (*)(void* panel, int index);
+using SpArrangeFn = float* (*)(void* panel, float* out, float* size);
+SpExtentFn o_sp_extent   = nullptr;
+SpRangeFn o_sp_range     = nullptr;
+SpPosFn o_sp_pos         = nullptr;
+SpArrangeFn o_sp_arrange = nullptr;
+
+bool sp_plain(void* panel);
+int sp_plain_cols(void* panel);
+float sp_prop(void* panel, const char* name);
+constexpr float kPlainTallH = 348.0f;   // a two-row plain grid's row height (the photos: larger tiles)
+int sp_plain_rows(void* panel);       // a plain grid's rows (below)
+float sp_extent(void* panel, float* size, int count) {
+    if (sp_plain(panel)) count = sp_plain_cols(panel);
+    else if (sp_ours(panel)) {
+        sp_layout();
+        count = sp_cols(count);
+    }
+    return o_sp_extent(panel, size, count);
+}
+
+int sp_plain_count(void* panel);
+extern std::unordered_map<void*, void*> g_plain_panel;
+void sp_range(void* panel) {
+    o_sp_range(panel);
+    if (sp_plain(panel)) {
+        char* p         = static_cast<char*>(panel);
+        const float w   = sp_prop(panel, "ItemWidth");
+        const float pos = *reinterpret_cast<float*>(p + 0x218);
+        const int slots = *reinterpret_cast<int*>(p + 0x1F8);
+        const float vw  = *reinterpret_cast<float*>(p + 0x210);
+        const int n     = sp_plain_count(panel);
+        if (g_plain_panel.size() > 64) g_plain_panel.clear();
+        g_plain_panel[*reinterpret_cast<void**>(p + 0x220)] = panel;
+        if (w <= 0 || n <= 0) return;
+        const int rows = sp_plain_rows(panel);
+        const int c0 = std::max(0, static_cast<int>((pos - static_cast<float>(slots) * w) / w));
+        const int c1 = static_cast<int>((pos + vw + static_cast<float>(slots) * w) / w);
+        *reinterpret_cast<int*>(p + 0x1F0) = std::min(n - 1, c0 * rows);
+        *reinterpret_cast<int*>(p + 0x1F4) = std::min(n - 1, c1 * rows + rows - 1);
+        return;
+    }
+    if (!sp_ours(panel) || !g_active) return;
+    char* p         = static_cast<char*>(panel);
+    const float pos = *reinterpret_cast<float*>(p + 0x218);
+    const int slots = *reinterpret_cast<int*>(p + 0x1F8);
+    const float ext = *reinterpret_cast<float*>(p + 0x208), vw = *reinterpret_cast<float*>(p + 0x210);
+    const float a = std::max(0.0f, pos - static_cast<float>(slots) * kSpW);
+    const float b = std::min(ext, pos + vw + static_cast<float>(slots) * kSpW);
+    const int cols = sp_cols(0);
+    const int c0 = std::min(cols - 1, static_cast<int>(a / kSpW));
+    const int c1 = std::min(cols - 1, static_cast<int>(b / kSpW));
+    *reinterpret_cast<int*>(p + 0x1F0) = sp_first_of(std::max(0, c0));
+    *reinterpret_cast<int*>(p + 0x1F4) = sp_last_of(std::max(0, c1));
+}
+
+// The grid's panel by its item size (the XAML's 305 x 232: no panel of the game's has it).
+float sp_prop(void* panel, const char* name) {
+    void* b = get_property(panel, name);
+    const float v = b ? *reinterpret_cast<float*>(static_cast<char*>(b) + 0x28) : 0.0f;
+    release(b);
+    return v;
+}
+bool sp_grid_size(void* panel) {
+    __try {
+        return sp_prop(panel, "ItemWidth") == kSpW && sp_prop(panel, "ItemHeight") == kSpH;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+
+
+// ---- Plain grids: other lists on the game's carousel panel (Recommended Designs, the photo gallery) ----------------
+// GridCarMenu's pages for them give an ItemsSelector the car grid's row height (232; columns their own width, 298 for
+// tiles 9 px apart): three rows, item n in
+// column n / 3, row n % 3 (or two rows of 348: the photos' larger tiles), in the list's own order (the panel keeps its tiles in that order).
+std::unordered_map<void*, bool> g_plain_seen;   // panels asked about: a plain grid or not
+bool sp_plain(void* panel) {
+    if (!panel) return false;
+    auto it = g_plain_seen.find(panel);
+    if (it != g_plain_seen.end()) return it->second;
+    bool yes = false;
+    __try {
+        // the car tiles' cell (305 x 232) in an ItemsSelector (the car grid's list is a CommonListBox)
+        void* owner = *reinterpret_cast<void**>(static_cast<char*>(panel) + 0x220);
+        const float h = owner ? sp_prop(panel, "ItemHeight") : 0.0f;
+        yes = owner && (h == kSpH || h == kPlainTallH) && class_name(owner) == "ItemsSelector";
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        yes = false;
+    }
+    // a "no" is kept only for a list that isn't an ItemsSelector (asked before its style is applied, an ItemsSelector's
+    // panel has the default item size yet)
+    if (g_plain_seen.size() > 256) g_plain_seen.clear();
+    if (yes) g_plain_seen[panel] = true;
+    else {
+        __try {
+            void* owner = *reinterpret_cast<void**>(static_cast<char*>(panel) + 0x220);
+            if (owner && class_name(owner) != "ItemsSelector") g_plain_seen[panel] = false;   // that won't change
+        } __except (EXCEPTION_EXECUTE_HANDLER) {}
+    }
+    return yes;
+}
+void* sp_items(void* panel) {   // the list's ItemCollection
+    void* owner = *reinterpret_cast<void**>(static_cast<char*>(panel) + 0x220);
+    return owner ? items_of(owner) : nullptr;
+}
+int sp_plain_count(void* panel) {
+    void* items = sp_items(panel);
+    return items ? item_count(items) : 0;
+}
+std::unordered_map<void*, void*> g_plain_panel;   // a plain grid's list -> its panel
+// three rows of the car tiles' height, or two of the taller ones
+int sp_plain_rows(void* panel) { return sp_prop(panel, "ItemHeight") == kPlainTallH ? 2 : 3; }
+int sp_plain_cols(void* panel) {
+    const int rows = sp_plain_rows(panel);
+    return (sp_plain_count(panel) + rows - 1) / rows;
+}
+
+using SpSlotsFn = int (*)(void* panel);
+SpSlotsFn o_sp_slots = nullptr;
+int sp_slots(void* panel) {
+    const int n = o_sp_slots(panel);
+    // (asked as the page loads, before GridCarMenu knows the grid: told by the grid's own item size)
+    // The panel makes this many tiles in all, cars too: three rows of the columns kept, and the empty cells' tiles (with
+    // the placeholders off, those go unused, off screen).
+    return sp_grid_size(panel) || sp_plain(panel) ? n * 8 + 24 : n;
+}
+
+// The grid's width (the list's Width in lists.xamlpart): it scrolls no further than its last column's right edge there.
+constexpr float kSpViewW = 1396.0f;
+float sp_pos(void* panel, int index) {
+    if (sp_plain(panel)) {   // its column, no further than the last column's right edge at the list's
+        const float vw  = *reinterpret_cast<float*>(static_cast<char*>(panel) + 0x210);
+        const float to  = o_sp_pos(panel, index / sp_plain_rows(panel));
+        const float lo  = o_sp_pos(panel, 0);
+        const float end = o_sp_pos(panel, sp_plain_cols(panel)) - vw;
+        return std::max(lo, std::min(to, end));
+    }
+    if (!sp_ours(panel) || !g_active) return o_sp_pos(panel, index);
+    // (columns of one group closer together: tighten)
+    const float to  = o_sp_pos(panel, sp_col(index)) - tighten(sp_col(index));
+    const float lo  = o_sp_pos(panel, 0);
+    // the last column's right edge at the grid's (the placeholder column after it shows in the part past the edge)
+    const float end = o_sp_pos(panel, sp_cols(0)) - tighten(sp_cols(0)) - kSpViewW;
+    return std::max(lo, std::min(to, end));
+}
+
+float* sp_arrange_ours(void* panel, float* out, float* size) {
+    char* p     = static_cast<char*>(panel);
+    char* items = static_cast<char*>(reinterpret_cast<void* (*)(void*)>(g_base + 0x14A8E60)(panel));
+    const int n = (*reinterpret_cast<int (***)(void*)>(items + 0x30))[9](items + 0x30);
+    void** kids = *reinterpret_cast<void***>(items + 0x70);
+    const int focus = *reinterpret_cast<int*>(p + 0x21C);
+    // Each car's place from its own record (the children aren't in the items' order): its DataContext, found among
+    // the records the layout was built for. Anything else (the panel's empty end slots) goes left of the first column.
+    if (g_rec_index.empty()) {
+        g_rec_index.clear();
+        for (size_t k = 0; k < g_recs.size(); ++k) g_rec_index[g_recs[k]] = static_cast<int>(k);
+    }
+    // The empty cells around the screen (the panel's empty tiles fill them): the columns realized, and those either side.
+    const int cols = sp_cols(0);
+    // on screen: from the focus slot's column (the selected car's, less FocusItemIndex) to the right edge, and one more
+    // coming in; left of it is the info panel
+    const int sel  = g_focus >= 0 ? g_focus : std::max(0, *reinterpret_cast<int*>(p + 0x1F0));
+    // the first column shown (the scroll stops at the end: sp_pos), less the ones under the info panel and sliding in
+    const int c0   = std::min(sp_col(sel), sp_cols(0) - static_cast<int>(kSpViewW / kSpW) - 1) - focus - 3;
+    const int c1   = sp_col(sel) + 8;
+    std::vector<std::pair<int, int>> holes;
+    for (int c = c0; c <= std::min(c1, g_placeholders ? cols : -1000); ++c)   // one column after the last; none if off
+        for (int r = 0; r < g_rows; ++r) {
+            const int t = c * g_rows + r;
+            if (c < 0 || c >= cols || t >= g_total_slots || g_item_at_slot[static_cast<size_t>(t)] < 0) holes.emplace_back(c, r);
+        }
+    float rect[4] = {0, 0, kSpW, kSpH};
+    size_t empty  = 0;
+    for (int i = 0; i < n; ++i) {
+        void* child = kids[i];
+        void* rec   = get_property(child, "DataContext");
+        auto it     = rec ? g_rec_index.find(rec) : g_rec_index.end();
+        release(rec);
+        if (it != g_rec_index.end()) {
+            rect[0] = col_x(sp_col(it->second), kSpW) - static_cast<float>(focus) * kSpW;
+            rect[1] = static_cast<float>(sp_row(it->second)) * kSpH;
+        } else if (empty < holes.size()) {
+            rect[0] = col_x(holes[empty].first, kSpW) - static_cast<float>(focus) * kSpW;
+            rect[1] = static_cast<float>(holes[empty].second) * kSpH;
+            ++empty;
+        } else {
+            float none[4] = {-100000.0f, 0, kSpW, kSpH};   // more empty tiles than empty cells: far off screen
+            reinterpret_cast<void (*)(void*, float*)>(g_base + 0x152FE90)(child, none);
+            continue;
+        }
+        reinterpret_cast<void (*)(void*, float*)>(g_base + 0x152FE90)(child, rect);
+        rect[2] = kSpW, rect[3] = kSpH;
+    }
+    out[0] = size[0], out[1] = size[1];
+    return out;
+}
+// A plain grid's tiles: each item in its column and row; the empty tiles in the cells after the last item (with the
+// placeholders on: and the column after) and in the column before the first.
+void sp_arrange_plain(void* panel) {
+    char* p     = static_cast<char*>(panel);
+    char* items = static_cast<char*>(reinterpret_cast<void* (*)(void*)>(g_base + 0x14A8E60)(panel));
+    const int n = (*reinterpret_cast<int (***)(void*)>(items + 0x30))[9](items + 0x30);
+    void** kids = *reinterpret_cast<void***>(items + 0x70);
+    const int focus = *reinterpret_cast<int*>(p + 0x21C);
+    const float w = sp_prop(panel, "ItemWidth"), h = sp_prop(panel, "ItemHeight");
+    const int rows = sp_plain_rows(panel);
+    const int count = sp_plain_count(panel), cols = sp_plain_cols(panel);
+    std::vector<std::pair<int, int>> holes;
+    if (g_placeholders) {
+        const int c0 = *reinterpret_cast<int*>(p + 0x1F0) / rows - 4;
+        for (int c = c0; c <= cols; ++c)
+            for (int r = 0; r < rows; ++r)
+                if (c < 0 || c * rows + r >= count) holes.emplace_back(c, r);
+    }
+    size_t empty       = 0;
+    const int first    = *reinterpret_cast<int*>(p + 0x1F0);
+    int next_item      = 0;
+    for (int i = 0; i < n; ++i) {
+        void* child = kids[i];
+        void* data  = get_property(child, "DataContext");
+        // the panel keeps its tiles in item order from the first realized one; its empty slots have no item (a weak reference)
+        const int k = data && class_name(data) != "WeakReferenceObject@AVUI" ? first + next_item++ : -1;
+        release(data);
+        float rect[4] = {-100000.0f, 0, w, h};
+        if (k >= 0) {
+            rect[0] = static_cast<float>(k / rows - focus) * w;
+            rect[1] = static_cast<float>(k % rows) * h;
+        } else if (empty < holes.size()) {
+            rect[0] = static_cast<float>(holes[empty].first - focus) * w;
+            rect[1] = static_cast<float>(holes[empty].second) * h;
+            ++empty;
+        }
+        reinterpret_cast<void (*)(void*, float*)>(g_base + 0x152FE90)(child, rect);
+    }
+}
+
+bool sp_arrange_safe(void* panel, float* out, float* size) {
+    __try {
+        if (sp_plain(panel)) {
+            sp_arrange_plain(panel);
+            out[0] = size[0], out[1] = size[1];
+        } else {
+            sp_arrange_ours(panel, out, size);
+        }
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+float* sp_arrange(void* panel, float* out, float* size) {
+    if (((sp_ours(panel) && g_active) || sp_plain(panel)) && sp_arrange_safe(panel, out, size)) return out;
+    return o_sp_arrange(panel, out, size);
+}
+
 } // namespace
+
+// The D-pad in a plain grid: its page gets navigation commands (0x17 left, 0x18 up, 0x19 right, 0x1A down) that the
+// carousel would take as one item either way. Up / down go a row in the column, left / right a column. True if `list`
+// is a plain grid's list (handled, whether it moved or not).
+bool layout_plain_nav(void* list, int id, bool pressed) {
+    __try {
+        auto pit = g_plain_panel.find(list);   // the list's panel (sp_range notes it)
+        if (pit == g_plain_panel.end() || !sp_plain(pit->second)) return false;
+        if (!pressed) return true;   // its release: the press moved it
+        void* panel = pit->second;
+        const int n = sp_plain_count(panel);
+        void* v     = nullptr;
+        reinterpret_cast<void** (*)(void*, void**, void*)>(g_base + 0x15E0F10)(list, &v, *reinterpret_cast<void**>(g_base + 0x36D1DD8));
+        const int i = v ? *reinterpret_cast<int*>(static_cast<char*>(v) + 0x28) : -1;
+        release(v);
+        if (i < 0 || i >= n) return true;
+        const int rows = sp_plain_rows(panel);
+        int t = i;
+        if (id == 0x18 && i % rows) t = i - 1;
+        if (id == 0x1A && i % rows != rows - 1 && i + 1 < n) t = i + 1;
+        if (id == 0x17 && i >= rows) t = i - rows;
+        if (id == 0x19 && (i / rows + 1) * rows < n) t = std::min(n - 1, i + rows);
+        if (t != i) {
+            void* boxed = nullptr;
+            reinterpret_cast<void** (*)(void**, const int*)>(g_base + 0x336A10)(&boxed, &t);
+            if (boxed) {
+                reinterpret_cast<void (*)(void*, void*, void*)>(g_base + 0x15F8A70)(list, *reinterpret_cast<void**>(g_base + 0x36D1DD8), boxed);
+                reinterpret_cast<void (*)(void*, int)>(g_base + 0x140CAF0)(list, t);
+                release(boxed);
+            }
+        }
+        return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
 
 bool layout_install(const FH2ModApi* api, FH2Mod* mod, char* base, void (*log)(const char*, ...)) {
     g_log = log;
@@ -520,6 +859,17 @@ bool layout_install(const FH2ModApi* api, FH2Mod* mod, char* base, void (*log)(c
                                     reinterpret_cast<void*>(&range_detour), reinterpret_cast<void**>(&o_range));
     FH2Hook* d = api->hook_function(mod, "VirtualizingTilePanel::GetCleanupRange", base + 0x140E7C0,
                                     reinterpret_cast<void*>(&keep_detour), reinterpret_cast<void**>(&o_keep));
+    FH2Hook* e = api->hook_function(mod, "VirtualizingScrollPanel: extent (the grid's columns)", base + 0x1408CD0,
+                                    reinterpret_cast<void*>(&sp_extent), reinterpret_cast<void**>(&o_sp_extent));
+    FH2Hook* f = api->hook_function(mod, "VirtualizingScrollPanel: realized range (the grid's columns)", base + 0x142CB60,
+                                    reinterpret_cast<void*>(&sp_range), reinterpret_cast<void**>(&o_sp_range));
+    FH2Hook* g = api->hook_function(mod, "VirtualizingScrollPanel: an item's place (its column)", base + 0x140A0B0,
+                                    reinterpret_cast<void*>(&sp_pos), reinterpret_cast<void**>(&o_sp_pos));
+    FH2Hook* h = api->hook_function(mod, "VirtualizingScrollPanel: arrange (the grid's rows)", base + 0x1407720,
+                                    reinterpret_cast<void*>(&sp_arrange), reinterpret_cast<void**>(&o_sp_arrange));
+    FH2Hook* k = api->hook_function(mod, "VirtualizingScrollPanel: slots (an empty tile for each cell)", base + 0x14090D0,
+                                    reinterpret_cast<void*>(&sp_slots), reinterpret_cast<void**>(&o_sp_slots));
+    if (!(e && f && g && h && k) && log) log("couldn't hook the scroll panel; the grid is one row");
     if (a && b && c && d) return true;
     if (log) log("couldn't hook the grid's panel; cars are laid out without groups");
     return false;
@@ -541,26 +891,9 @@ void layout_set_on_built(void (*fn)()) { g_on_built = fn; }
 void layout_set_on_unsorted(void (*fn)()) { g_on_unsorted = fn; }
 
 
-// ---- Scrolling, animated --------------------------------------------------------------------------------
-// The panel's scrolls jump. GridCarMenu's own (the D-pad's reveal, LB/RB's group to the left edge) still set the
-// offset at once, so the game finds the tile it then focuses in view as before, and are "armed": right after the
-// focus (layout_scroll_start) the offset is put back where it was shown and slid to where it went, easing out over
-// kScrollMs, a step each frame of the grid's update (layout_scroll_step). Further than kAnimateWithin (a far jump,
-// through tiles not made yet: 10-15 ms each) it just jumps, as before.
-constexpr double kScrollMs     = 300.0;   // 220 with a cubic ease read as a jump (two thirds of it in the first frames)
-constexpr float kAnimateWithin = 1500.0f;
-bool g_anim  = false;   // sliding from g_from to g_to, since g_t0
-float g_from = 0, g_to = 0;
-double g_t0  = 0;
-bool g_armed = false;   // a scroll set at once, to be slid from g_armed_from
-float g_armed_from = 0;
-
-double now_ms() {
-    LARGE_INTEGER f, t;
-    QueryPerformanceFrequency(&f);
-    QueryPerformanceCounter(&t);
-    return 1000.0 * static_cast<double>(t.QuadPart) / static_cast<double>(f.QuadPart);
-}
+// ---- Scrolling ----------------------------------------------------------------------------------------------
+// GridCarMenu's scrolls (the D-pad's reveal, LB/RB's group to the left edge) set the offset at once, so the game finds
+// the tile it then focuses in view.
 float shown_offset() { return *reinterpret_cast<float*>(static_cast<char*>(g_panel) + 0x274); }
 // The panel's IScrollInfo (at +0x1F0), slot 23: SetHorizontalOffset(iface, float), which clamps it to the extent.
 void set_offset(float x) {
@@ -568,30 +901,12 @@ void set_offset(float x) {
     using SetFn = void (*)(void*, float);
     (*reinterpret_cast<SetFn**>(iface))[23](iface, x);
 }
-// Where the grid is going: decisions (which column is first) are made from there, not from mid-slide.
-bool g_waiting = false;   // a slide armed, its shift waiting for the panel to lay out at the new offset
-float target_offset() { return shown_offset(); }   // the offset is always where it's going; the shift is the slide
-float g_shift = 0;                                  // the panel drawn this far right of its offset (the slide)
-void (*g_on_shift)() = nullptr;                     // the shift changed: the page texts read again
-void set_shift(float x) {
-    if (x == g_shift) return;
-    g_shift = x;
-    if (g_on_shift) g_on_shift();
+float max_offset() {
+    const float ext = *reinterpret_cast<float*>(static_cast<char*>(g_panel) + 0x264);
+    const float vw  = *reinterpret_cast<float*>(static_cast<char*>(g_panel) + 0x26C);
+    return ext > vw ? ext - vw : 0.0f;
 }
-namespace {   // (declared in the namespace above, for check_scrolled)
-void slide_laid_out(float off) {
-    if (!g_anim || !g_waiting || off != g_to) return;
-    g_waiting = false;
-    g_t0      = now_ms();
-    set_shift(g_to - g_from);   // drawn where it was, from the frame the jump is
-}
-} // namespace
-void arm_scroll() {
-    // from what's on screen now (mid-slide: the offset less the shift); a second scroll before the start: still that
-    if (!g_armed) g_armed_from = shown_offset() - g_shift;
-    g_armed = true;
-    g_anim  = false;
-}
+void go_to(float x) { set_offset(std::max(0.0f, std::min(x, max_offset()))); }
 
 // The width of the four whole columns the grid shows (of its 1396 px): the D-pad keeps the selected car in them, so
 // the half column at the right edge is always the next one.
@@ -601,7 +916,7 @@ bool layout_reveal(int index) {
     if (!g_active || !g_panel || index < 0 || index >= static_cast<int>(g_slot.size()) || g_tight.empty()) return false;
     __try {
         const float cw  = reinterpret_cast<FloatFn>(g_base + 0x1432C70)(g_panel);   // ChildWidth
-        const float off = target_offset();
+        const float off = shown_offset();
         if (cw <= 0) return false;
         const int col = g_slot[static_cast<size_t>(index)] / g_rows;
         const float x = col_x(col, cw);
@@ -617,8 +932,7 @@ bool layout_reveal(int index) {
         } else {
             return false;
         }
-        arm_scroll();
-        set_offset(to);
+        go_to(to);
         return true;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         return false;
@@ -631,8 +945,7 @@ bool layout_scroll_to_column_of(int index) {
         const float cw = reinterpret_cast<FloatFn>(g_base + 0x1432C70)(g_panel);   // ChildWidth
         if (cw <= 0) return false;
         const int col = g_slot[static_cast<size_t>(index)] / g_rows;
-        arm_scroll();
-        set_offset(col_x(col, cw));
+        go_to(col_x(col, cw));
         return true;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         return false;
@@ -645,10 +958,8 @@ void layout_set_grid(void* grid) {
     g_more = false;
     g_panel = nullptr;
     g_cache.clear();
-    g_recs.clear();
+    g_recs.clear(), g_rec_index.clear();
     g_last_off = -1.0f;
-    g_anim = g_armed = g_waiting = false;
-    set_shift(0);
     g_grid   = grid;
     g_arranged_height = 0;
     g_dirty  = true;
@@ -708,50 +1019,6 @@ int layout_neighbour(int index, int dcol, int drow) {
     return -1;
 }
 
-void layout_scroll_start() {
-    if (!g_armed) return;
-    g_armed = false;
-    if (!g_panel) return;
-    __try {
-        const float to = shown_offset(), from = g_armed_from;   // where it went (clamped), where it was on screen
-        const float d  = to - from;
-        if (d > -0.5f && d < 0.5f) return set_shift(0);
-        if (d > kAnimateWithin || d < -kAnimateWithin) return set_shift(0);   // far: a jump
-        // the shift waits for the panel to lay its tiles out at the new offset (slide_laid_out): the panel draws the jump
-        // some frames late, and a shift drawn before it threw the tiles the other way first
-        g_from = from, g_to = to, g_t0 = now_ms();
-        g_anim = true, g_waiting = true;
-        if (g_last_off == to) slide_laid_out(to);
-    } __except (EXCEPTION_EXECUTE_HANDLER) {
-        g_anim = false;
-    }
-}
-
-bool layout_scroll_sliding() { return g_anim; }
-
-bool layout_scroll_step() {
-    if (!g_anim) return false;
-    if (!g_panel) {
-        g_anim = false;
-        set_shift(0);
-        return false;
-    }
-    if (g_waiting) {
-        if (now_ms() - g_t0 < 150.0) return true;   // not laid out yet (none comes if nothing moved): start anyway
-        slide_laid_out(g_to);
-    }
-    const double t = (now_ms() - g_t0) / kScrollMs;
-    if (t >= 1.0) {
-        g_anim = false;
-        set_shift(0);
-        return false;
-    }
-    const double e = 1.0 - (1.0 - t) * (1.0 - t);   // ease out (quadratic)
-    set_shift(static_cast<float>((1.0 - e) * (g_to - g_from)));
-    return true;
-}
-
-float layout_shift() { return g_shift; }
-void layout_set_on_shift(void (*fn)()) { g_on_shift = fn; }
+void layout_set_placeholders(bool on) { g_placeholders = on; }
 
 } // namespace gcm

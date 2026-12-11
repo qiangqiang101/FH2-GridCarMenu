@@ -86,3 +86,19 @@ msgstr "メーカーに移動"
 msgctxt "row.JumpToManufacturer.description2"
 msgid "Which Jump to manufacturer the car pages (View) and Rim Style (Y) use: Grid Car Menu's, a grid of the page's groups or rim makers, or Extra Options' own."
 msgstr "クルマのページ (View) とホイールスタイル (Y) で使うメーカーに移動。Grid Car Menuのもの (グループやホイールメーカーのグリッド) か、Extra Optionsのもの。"
+
+msgctxt "row.Slide.label"
+msgid "Scroll animation"
+msgstr "スクロールアニメーション"
+
+msgctxt "row.Slide.description"
+msgid "The grid of cars and the group tabs slide when they scroll. Off: they move at once."
+msgstr "クルマのグリッドとグループのタブがスクロール時に滑らかに動きます。オフにするとすぐに切り替わります。"
+
+msgctxt "row.Placeholders.label"
+msgid "Empty tile placeholders"
+msgstr "空きタイル"
+
+msgctxt "row.Placeholders.description"
+msgid "The grid's empty cells show a frosted tile. Turning it on can cost some frame rate."
+msgstr "グリッドの空きマスにすりガラスのタイルを表示します。オンにするとフレームレートが下がることがあります。"

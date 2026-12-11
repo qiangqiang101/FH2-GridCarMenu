@@ -15,6 +15,7 @@
 
 #include <cstdarg>
 #include <cstdint>
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -64,6 +65,19 @@ bool load_page(const void** data, size_t* size) {
     *data = LockResource(mem);
     *size = SizeofResource(self, res);
     return *data && *size;
+}
+
+// Another page of the DLL's (an RCDATA resource) in place of the game's.
+void install_resource_page(const wchar_t* resource, const char* path) {
+    HMODULE self = nullptr;
+    if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                            reinterpret_cast<LPCWSTR>(&install_resource_page), &self))
+        return;
+    HRSRC res   = FindResourceW(self, resource, reinterpret_cast<LPCWSTR>(RT_RCDATA));
+    HGLOBAL mem = res ? LoadResource(self, res) : nullptr;
+    const void* data = mem ? LockResource(mem) : nullptr;
+    if (!data || !g_api->set_file(g_mod, path, data, SizeofResource(self, res)))
+        logf("could not replace %s", path);
 }
 
 void install_page() {
@@ -379,13 +393,23 @@ uint64_t update_detour(void* updatable) {
         InterlockedDecrement(&g_tab_frames);
         tabs_follow_safe();
     }
-    if (ours) gcm::layout_scroll_step();
     const uint64_t r = g_update_orig(updatable);
-    if (ours) gcm::layout_scroll_start();   // a sync's LB/RB scroll (do_sync above): slid there, the focus taken
     if (tabs && g_tab_frames > 0) poke_tick();   // the update unregisters the grid: again next frame
-    else if (ours && gcm::layout_scroll_sliding()) poke_tick();   // the slide's next step
     if (ours && InterlockedExchange(&g_sort_pending, 0)) apply_sort();
     return r;
+}
+
+// The car page's update (game+0xCAE2D0, every car page's), once a frame while it's open: the tab row's slide steps here
+// (the grid's own update only runs when it's asked for, and missed frames: the slide stuttered), and Jump to
+// manufacturer reads its button.
+void tab_slide_step();   // the tab row's slide (below, with the tabs)
+using PageUpdateFn = void (*)(void* page);
+PageUpdateFn g_page_update_orig = nullptr;
+void page_update_detour(void* page) {
+    g_page_update_orig(page);
+    if (!page || page != g_page_obj || !car_page_alive()) return;
+    tab_slide_step();
+    gcm::make_jump_car_update(page);
 }
 
 uint64_t selchg_detour(void* self) {
@@ -432,12 +456,8 @@ bool navigate(int id) {
     const int target = gcm::layout_neighbour(cur, dcol, drow);
     if (target >= 0 && target != cur) {
         gcm::layout_set_focus(target);
-        const bool scrolled = gcm::layout_reveal(target);   // a tile that isn't made yet can't take the focus
+        gcm::layout_reveal(target);   // a tile that isn't made yet can't take the focus
         reinterpret_cast<FocusFn>(g_base_ + 0x140CA40)(grid, target);
-        if (scrolled) {
-            gcm::layout_scroll_start();   // slid there from where it was
-            poke_tick();
-        }
     }
     return true;
 }
@@ -450,7 +470,20 @@ bool navigate_safe(int id) {
     }
 }
 
+// The plain grids (designs, photos, My Designs, Barn Finds): their page's D-pad (its list is named DesignList, ItemList
+// or List).
+bool plain_nav_safe(void* element, int id, bool pressed) {
+    __try {
+        for (const char* name : {"DesignList", "ItemList", "List"})
+            if (void* list = find_name(element, name))
+                if (gcm::layout_plain_nav(list, id, pressed)) return true;
+    } __except (EXCEPTION_EXECUTE_HANDLER) {}
+    return false;
+}
+
 bool dispatch_detour(void* element, int id, bool pressed) {
+    // (Barn Finds is a car page too, set up as one: no GridList, its List a plain grid)
+    if (element && (element != g_page_obj || !g_grid) && id >= 0x17 && id <= 0x1A && plain_nav_safe(element, id, pressed)) return true;
     if (!element || element != g_page_obj || !car_page_alive()) return g_dispatch_orig(element, id, pressed);
     if (element && element == g_page_obj && id == 0x14 && gcm::layout_active()) {
         // RB in the last group: the page's own "next manufacturer" goes somewhere in the middle of the list there.
@@ -527,7 +560,9 @@ DWORD WINAPI hook_thread(LPVOID) {
                                           reinterpret_cast<void*>(&itemschg_detour), reinterpret_cast<void**>(&g_itemschg_orig));
     FH2Hook* upd   = g_api->hook_function(g_mod, "CommonListBox::Update", base + 0x140B890,
                                           reinterpret_cast<void*>(&update_detour), reinterpret_cast<void**>(&g_update_orig));
-    const bool hooked = setup && sel && items && upd;
+    FH2Hook* pupd  = g_api->hook_function(g_mod, "CarSelect update (the tab row's slide, Jump to manufacturer)", base + 0xCAE2D0,
+                                          reinterpret_cast<void*>(&page_update_detour), reinterpret_cast<void**>(&g_page_update_orig));
+    const bool hooked = setup && sel && items && upd && pupd;
     gcm::layout_install(g_api, g_mod, base, &logf);
     gcm::layout_set_poke(&poke_tick);
     gcm::layout_set_on_built(&request_sync);     // the tabs need the groups: refresh them once they're known
@@ -548,7 +583,7 @@ DWORD WINAPI hook_thread(LPVOID) {
     if (!(p1 && p2)) logf("could not move the stats toggle to the right stick; D-pad up/down toggles it as before");
 
     if (hooked) g_api->enable_hooks(g_mod, setup), g_api->enable_hooks(g_mod, sel), g_api->enable_hooks(g_mod, items),
-        g_api->enable_hooks(g_mod, upd);
+        g_api->enable_hooks(g_mod, upd), g_api->enable_hooks(g_mod, pupd);
     if (p1 && p2) g_api->enable_hooks(g_mod, p1), g_api->enable_hooks(g_mod, p2);
     if (hooked) g_api->enable_hooks(g_mod, nullptr);   // the layout's hooks
     gcm::favorites_install(base);
@@ -616,10 +651,86 @@ bool g_tab_buy[kTabs] = {};   // the page's buttons' group: the game's own "Buy 
 std::string g_tab_click[kTabs];   // for FH2 Mouse & Keyboard: what a click on the tab presses ("FH2Mouse:RB 3")
 bool g_tab_sel[kTabs] = {};   // the selected car's group: highlighted (GridCarMenu_Tab<k>Sel)
 
+// ---- The tab row's slide ----
+// When the row's first tab changes (LB/RB: the group before the selected one is first), the row is drawn where its
+// tabs were (shifted by the width of the tabs that left at the left, or that came in there) and slides back to 0,
+// chasing it as the grid's slide does, a step each frame of the car page's update. The widths are the tabs' own
+// (ActualWidth, before their texts change) or, failing that, the estimate the strip's fit uses.
+int g_tab_start   = -1;     // the group in Tab0 now
+float g_tab_shift = 0;      // the row drawn this far right
+double g_tab_t0   = 0;      // the last step
+void* g_tab_btn[kTabs] = {};   // the tabs (Buttons GCM_Tab0..13), found once per page
+
+double tab_now_ms() {
+    LARGE_INTEGER f, t;
+    QueryPerformanceFrequency(&f);
+    QueryPerformanceCounter(&t);
+    return 1000.0 * static_cast<double>(t.QuadPart) / static_cast<double>(f.QuadPart);
+}
+
+void set_tab_shift(float x) {
+    if (x == g_tab_shift) return;
+    g_tab_shift = x;
+    g_api->page_text_changed(g_mod, "GridCarMenu_TabX", nullptr);
+    g_api->page_text_changed(g_mod, "GridCarMenu_TabXFine", nullptr);
+}
+
+float tab_estimate(int group) { return 38.0f + 11.0f * static_cast<float>(gcm::layout_group_name(group).size()); }
+
+// Tab k's width on screen now (0 if it can't be read).
+float tab_width(int k) {
+    if (!g_page_obj || k < 0 || k >= kTabs) return 0;
+    if (!g_tab_btn[k]) g_tab_btn[k] = find_name(g_page_obj, ("GCM_Tab" + std::to_string(k)).c_str());
+    void* b = g_tab_btn[k] ? gcm::get_property(g_tab_btn[k], "ActualWidth") : nullptr;
+    float w = 0;
+    if (b) {
+        const double d = *reinterpret_cast<double*>(static_cast<char*>(b) + 0x28);
+        const float f  = *reinterpret_cast<float*>(static_cast<char*>(b) + 0x28);
+        w              = (d > 1 && d < 2000) ? static_cast<float>(d) : (f > 1 && f < 2000 ? f : 0);
+        release_obj(b);
+    }
+    static bool told = false;
+    if (!told) {
+        told = true;
+        logf("tab row slide: the tabs' widths are %s", w > 0 ? "read from the page" : "estimated from their names");
+    }
+    return w;
+}
+
+// The first tab goes from group `from` to `to`: the row starts where its tabs were.
+bool g_slide_on_tabs();   // the setting (below)
+void tab_slide(int from, int to) {
+    if (!g_slide_on_tabs()) return set_tab_shift(0);
+    const int d = to - from;
+    if (d == 0 || d > 6 || d < -6) return set_tab_shift(0);   // far: as it was, at once
+    float w = 0;
+    if (d > 0) {
+        // the tabs leaving at the left, as they are now (before their texts change)
+        for (int k = 0; k < d; ++k) {
+            const float m = tab_width(k);
+            w += m > 0 ? m : tab_estimate(from + k);
+        }
+    } else {
+        for (int k = 0; k < -d; ++k) w -= tab_estimate(to + k);   // the ones coming in, not laid out yet
+    }
+    if (g_tab_shift == 0) g_tab_t0 = tab_now_ms();
+    set_tab_shift(g_tab_shift + w);
+}
+
+void tab_slide_step() {
+    if (g_tab_shift == 0) return;
+    const double now = tab_now_ms();
+    const double dt  = std::min(now - g_tab_t0, 100.0);
+    g_tab_t0         = now;
+    const float s    = static_cast<float>(g_tab_shift * std::exp(-dt / gcm::kSlideChaseMs));
+    set_tab_shift(s > -0.5f && s < 0.5f ? 0.0f : s);
+}
+
 void tabs_follow(int selected) {
     const int group = gcm::layout_group_of(selected);
     std::wstring sig = std::to_wstring(gcm::layout_group_count()) + L"|" + gcm::layout_group_name(0) + L"|" + gcm::layout_group_name(1);
     if (group == g_tab_group && sig == g_tab_sig) return;
+    const bool g_tab_sig_kept = sig == g_tab_sig;
     g_tab_group = group;
     g_tab_sig.swap(sig);
     // When every group fits in the strip (an estimate from the names' lengths: Anthem_B at 30 px plus the tab's
@@ -628,6 +739,8 @@ void tabs_follow(int selected) {
     int width = 0;
     for (int g = 0; g < count && width <= 1290; ++g) width += 38 + 11 * static_cast<int>(gcm::layout_group_name(g).size());
     const int start = (count <= kTabs && width <= 1290) ? 0 : (group > 0 ? group - 1 : 0);
+    if (g_tab_start >= 0 && group >= 0 && start != g_tab_start && g_tab_sig_kept) tab_slide(g_tab_start, start);
+    g_tab_start = group >= 0 ? start : -1;
     for (int k = 0; k < kTabs; ++k) {
         const std::wstring w = group >= 0 ? gcm::layout_group_name(start + k) : L"";
         const bool sel       = group >= 0 && start + k == group;
@@ -649,7 +762,12 @@ void tabs_follow(int selected) {
     }
 }
 
-void tabs_reset() { g_tab_group = -1, g_tab_sig.clear(); }
+void tabs_reset() {
+    g_tab_group = -1, g_tab_sig.clear();
+    g_tab_start = -1;
+    for (void*& b : g_tab_btn) b = nullptr;
+    if (g_tab_shift != 0) set_tab_shift(0);
+}
 
 void tab_text(void* user, void*, char* out, size_t size) {
     const int k = static_cast<int>(reinterpret_cast<intptr_t>(user));
@@ -688,7 +806,28 @@ void add_tab_texts(const FH2ModApi* api) {
     }
 }
 
+// The "Scroll animation" setting: the grid's and the tab row's slides (on at once, no restart).
+bool g_slide_on = true;
+bool g_slide_on_tabs() { return g_slide_on; }
+bool read_slide() { return GetPrivateProfileIntW(L"GridCarMenu", L"Slide", 1, g_ini.c_str()) != 0; }
+void apply_slide(bool on) {
+    g_slide_on = on;
+}
+
+bool read_placeholders() { return GetPrivateProfileIntW(L"GridCarMenu", L"Placeholders", 0, g_ini.c_str()) != 0; }
+
 void on_toggle(void*, const char* key, int value) {
+    if (std::strcmp(key, "Placeholders") == 0) {
+        WritePrivateProfileStringW(L"GridCarMenu", L"Placeholders", value ? L"1" : L"0", g_ini.c_str());
+        gcm::layout_set_placeholders(value != 0);
+        return;
+    }
+    if (std::strcmp(key, "Slide") == 0) {
+        WritePrivateProfileStringW(L"GridCarMenu", L"Slide", value ? L"1" : L"0", g_ini.c_str());
+        apply_slide(value != 0);
+        if (g_api->api_version >= 11) g_api->page_text_changed(g_mod, "GridCarMenu_Slide", nullptr);   // the grids' XAML
+        return;
+    }
     if (std::strcmp(key, "Picture") == 0) {
         WritePrivateProfileStringW(L"GridCarMenu", L"Picture", value == 1 ? L"1" : L"0", g_ini.c_str());
         return;
@@ -749,25 +888,55 @@ FH2MOD_EXPORT int fh2mod_init(const FH2ModApi* api) {
     }
 
     if (enabled) {
+        apply_slide(read_slide());
+        FH2Setting a{};
+        a.size        = sizeof a;
+        a.key         = "Slide";
+        // L10N(row-label): the switch for the grid's and the tabs' sliding when they scroll
+        a.label       = FH2_TR(api, g_mod, "row.Slide.label", "Scroll animation");
+        a.description = FH2_TR(api, g_mod, "row.Slide.description",
+                               "The grid of cars and the group tabs slide when they scroll. Off: they move at once.");
+        a.value       = g_slide_on ? 1 : 0;
+        a.on_change   = on_toggle;
+        api->add_setting(g_mod, &a);
+
+        gcm::layout_set_placeholders(read_placeholders());
+        FH2Setting e{};
+        e.size        = sizeof e;
+        e.key         = "Placeholders";
+        // L10N(row-label): the switch for the frosted tiles in the grid's empty cells
+        e.label       = FH2_TR(api, g_mod, "row.Placeholders.label", "Empty tile placeholders");
+        e.description = FH2_TR(api, g_mod, "row.Placeholders.description",
+                               "The grid's empty cells show a frosted tile. Turning it on can cost some frame rate.");
+        e.value       = read_placeholders() ? 1 : 0;
+        e.on_change   = on_toggle;
+        api->add_setting(g_mod, &e);
+
+    }
+
+    if (enabled) {
         install_page();
+        install_resource_page(L"DESIGNS_XAML", "UI/Scenes/Anthem/A_RecommendedDesigns.xaml");   // the designs' grid
+        install_resource_page(L"PHOTOS_XAML", "UI/Scenes/Anthem/A_PhotoCuration.xaml");          // the Photo Gallery's grid
+        install_resource_page(L"LOADSAVE_XAML", "UI/Scenes/Anthem/A_LoadSave.xaml");              // the garage's My Designs
+        install_resource_page(L"BARNFINDS_XAML", "UI/Scenes/Anthem/A_CarSelectBarnFinds.xaml");   // Barn Finds
         if (api->api_version >= 11) api->add_page_text(g_mod, "GridCarMenu_LongName", &long_name, nullptr);
         else logf("this FH2 Mod Platform (API %d) is too old for the group tabs and long names (they need API 11); "
                   "use the DWrite.dll that comes with GridCarMenu", api->api_version);
         add_tab_texts(api);
-        // the slide's shift, for the XAML's two transforms (layout.cpp's layout_shift): a coarse part in 32 px steps and the
-        // rest, so each page text keeps to few different values (at most 256 each in a session)
+        // the tab row's slide, for the XAML's two transforms: a coarse part in 32 px steps and the rest, so each page
+        // text keeps to few different values (at most 256 each in a session)
         if (api->api_version >= 11) {
-            api->add_page_text(g_mod, "GridCarMenu_SlideX", [](void*, void*, char* out, size_t size) {
-                std::snprintf(out, size, "%d", static_cast<int>(std::lround(gcm::layout_shift() / 32.f)) * 32);
+            // the "Scroll animation" setting for the grids' XAML: "0" off (their panel's slide cut to nothing)
+            api->add_page_text(g_mod, "GridCarMenu_Slide", [](void*, void*, char* out, size_t size) {
+                std::snprintf(out, size, "%s", g_slide_on ? "1" : "0");
             }, nullptr);
-            api->add_page_text(g_mod, "GridCarMenu_SlideXFine", [](void*, void*, char* out, size_t size) {
-                const float s = gcm::layout_shift();
-                std::snprintf(out, size, "%d", static_cast<int>(std::lround(s - static_cast<float>(std::lround(s / 32.f)) * 32.f)));
+            api->add_page_text(g_mod, "GridCarMenu_TabX", [](void*, void*, char* out, size_t size) {
+                std::snprintf(out, size, "%d", static_cast<int>(std::lround(g_tab_shift / 32.f)) * 32);
             }, nullptr);
-            gcm::layout_set_on_shift([] {
-                g_api->page_text_changed(g_mod, "GridCarMenu_SlideX", nullptr);
-                g_api->page_text_changed(g_mod, "GridCarMenu_SlideXFine", nullptr);
-            });
+            api->add_page_text(g_mod, "GridCarMenu_TabXFine", [](void*, void*, char* out, size_t size) {
+                std::snprintf(out, size, "%d", static_cast<int>(std::lround(g_tab_shift - static_cast<float>(std::lround(g_tab_shift / 32.f)) * 32.f)));
+            }, nullptr);
         }
         gcm::favorites_init(api, g_mod, g_ini.c_str(), &logf, &car_page);
         gcm::make_jump_init(api, g_mod, api->azimuth_dir, g_ini.c_str(), {&car_page, &arm_jump, &logf});

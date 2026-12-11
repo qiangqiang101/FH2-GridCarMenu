@@ -1,0 +1,320 @@
+<Page xmlns:local="clr-namespace:ForzaUI"
+      xmlns:System="clr-namespace:System;assembly=mscorlib"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
+      xmlns:d="http://schemas.microsoft.com/expression/blend/2008"  
+      xmlns:SampleData="clr-namespace:Expression.Blend.SampleData.A_LoadSaveDataSource"  
+      x:Class="ForzaUI.A_LoadSave"
+      mc:Ignorable="d"
+      Style="{DynamicResource A_Style_Page_Generic}"
+      DataContext="{Binding RelativeSource={RelativeSource Self}}"
+      >
+
+    <local:UIPageTransitionManager.TransitionManager>
+        <local:UIPageTransitionManager DurationSpread="{StaticResource A_Duration_Transition_Spread}" TransitionDelay="{StaticResource A_Duration_Transition_Delay}"/>
+    </local:UIPageTransitionManager.TransitionManager>
+
+    <Page.Resources>
+        <ResourceDictionary>
+            <!--
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/Resources/Anthem/Shared_Carousel.xaml"/>
+                <ResourceDictionary Source="/Resources/Anthem/Shared_CarInfoControls.xaml"/>
+                <ResourceDictionary Source="/Resources/Anthem/Shared_DesignSelection.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
+            -->
+            <SampleData:A_LoadSaveDataSource x:Key="A_LoadSaveDataSource"/>
+
+            <BooleanToVisibilityConverter x:Key="BoolVisConverter"/>
+
+            <local:FZBooleanToVisibilityConverter x:Key="InverseBoolVisConverter" InvertResult="true"/>
+
+            <ControlTemplate x:Key="A_ControlTemplate_Control_Carousel6_UniformScaledItemContent" TargetType="Control">
+                <local:FZMaterial x:Name="Icon" Style="{StaticResource A_Style_FZMaterial_Carousel6_DefaultItemContent}" Stretch="Uniform" />
+            </ControlTemplate>
+        
+            <!-- ==== GridCarMenu: the saved designs as the car page's grid ==== -->
+            <Color x:Key="GCM_Color_Bar">#FF1B2A36</Color>
+            <Color x:Key="GCM_Color_SubText">#FF6A747D</Color>
+            <Size x:Key="GCM_Size_GamerPic">208,208</Size>
+            <Style x:Key="GCM_Style_SavedEmptyTile" TargetType="{x:Type Control}">
+                <Setter Property="Focusable" Value="False"/>
+                <Setter Property="Panel.ZIndex" Value="-10"/>
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate>
+                            <local:FZMaterial Style="{StaticResource A_Style_FZMaterial_TileEmpty_Background}"
+                                              Width="289" Height="223" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="27,4,0,0" />
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+            <DataTemplate x:Key="GCM_DataTemplate_SavedTile">
+                <DataTemplate.Resources>
+                    <Storyboard x:Key="GCM_SelectStory">
+                        <DoubleAnimationUsingKeyFrames Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[0].(ScaleTransform.ScaleX)" Storyboard.TargetName="ScaledContainer"><EasingDoubleKeyFrame KeyTime="0:0:0.15" Value="1.065"/></DoubleAnimationUsingKeyFrames>
+                        <DoubleAnimationUsingKeyFrames Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[0].(ScaleTransform.ScaleY)" Storyboard.TargetName="ScaledContainer"><EasingDoubleKeyFrame KeyTime="0:0:0.15" Value="1.065"/></DoubleAnimationUsingKeyFrames>
+                        <DoubleAnimationUsingKeyFrames Storyboard.TargetProperty="(UIElement.Opacity)" Storyboard.TargetName="FocusHighlight"><EasingDoubleKeyFrame KeyTime="0:0:0.15" Value="1"/></DoubleAnimationUsingKeyFrames>
+                        <Int32AnimationUsingKeyFrames Storyboard.TargetProperty="(Panel.ZIndex)" Storyboard.Target="{Binding RelativeSource={RelativeSource AncestorType=ContentPresenter}}"><EasingInt32KeyFrame KeyTime="0:0:0.15" Value="20"/></Int32AnimationUsingKeyFrames>
+                    </Storyboard>
+                    <Storyboard x:Key="GCM_DeselectStory">
+                        <DoubleAnimationUsingKeyFrames Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[0].(ScaleTransform.ScaleX)" Storyboard.TargetName="ScaledContainer"><EasingDoubleKeyFrame KeyTime="0:0:0.15" Value="1.0"/></DoubleAnimationUsingKeyFrames>
+                        <DoubleAnimationUsingKeyFrames Storyboard.TargetProperty="(UIElement.RenderTransform).(TransformGroup.Children)[0].(ScaleTransform.ScaleY)" Storyboard.TargetName="ScaledContainer"><EasingDoubleKeyFrame KeyTime="0:0:0.15" Value="1.0"/></DoubleAnimationUsingKeyFrames>
+                        <DoubleAnimationUsingKeyFrames Storyboard.TargetProperty="(UIElement.Opacity)" Storyboard.TargetName="FocusHighlight"><EasingDoubleKeyFrame KeyTime="0:0:0.15" Value="0"/></DoubleAnimationUsingKeyFrames>
+                        <Int32AnimationUsingKeyFrames Storyboard.TargetProperty="(Panel.ZIndex)" Storyboard.Target="{Binding RelativeSource={RelativeSource AncestorType=ContentPresenter}}"><EasingInt32KeyFrame KeyTime="0:0:0.15" Value="0"/></Int32AnimationUsingKeyFrames>
+                    </Storyboard>
+                </DataTemplate.Resources>
+                <Canvas x:Name="OuterContainer" Width="289" Height="223" Margin="27,4,0,5" HorizontalAlignment="Left" VerticalAlignment="Top">
+                    <Grid x:Name="ScaledContainer" Width="289" Height="223" RenderTransformOrigin="0.5,0.5" local:ZPanel.ZOffset="0">
+                        <Grid.RenderTransform>
+                            <TransformGroup><ScaleTransform/><SkewTransform/><RotateTransform/><TranslateTransform/></TransformGroup>
+                        </Grid.RenderTransform>
+                        <local:FZMaterial Style="{StaticResource A_Style_FZMaterial_Tile_Background}" />
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+                            <local:FZTextBlock Grid.Row="0" Text="{Binding DisplayName, Converter={StaticResource A_StringToUpper}}"
+                                               Style="{StaticResource A_Style_FZTextBlock_Heading_Small}" Color="{StaticResource A_Color_Tile_Text}"
+                                               TextTrimming="CharacterEllipsis" Width="265" TextAlignment="Center" HorizontalAlignment="Center" Margin="12,4,12,0" />
+                            <local:FZTextBlock Grid.Row="1" Text="{Binding CarDisplayName}"
+                                               Style="{StaticResource A_Style_FZTextBlock_Heading_Small}" FontSize="23" Color="{StaticResource GCM_Color_SubText}"
+                                               TextTrimming="CharacterEllipsis" Width="265" TextAlignment="Center" HorizontalAlignment="Center" Margin="12,-8,12,0" />
+                            <local:FZMaterial Grid.Row="2" ImageSource="{Binding Thumbnail}" Stretch="Uniform" Width="256" Height="144" Margin="0,0,0,8" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Grid>
+                        <Border x:Name="FocusHighlight" Opacity="0" BorderThickness="5" IsHitTestVisible="False">
+                            <Border.BorderBrush><SolidColorBrush Color="{StaticResource A_Color_TileSelected_Background}" /></Border.BorderBrush>
+                        </Border>
+                    </Grid>
+                </Canvas>
+                <DataTemplate.Triggers>
+                    <DataTrigger Binding="{Binding (Selector.IsSelected), RelativeSource={RelativeSource Self}}" Value="True">
+                        <DataTrigger.ExitActions><BeginStoryboard HandoffBehavior="SnapshotAndReplace" Storyboard="{StaticResource GCM_DeselectStory}"/></DataTrigger.ExitActions>
+                        <DataTrigger.EnterActions><BeginStoryboard HandoffBehavior="SnapshotAndReplace" Storyboard="{StaticResource GCM_SelectStory}"/></DataTrigger.EnterActions>
+                    </DataTrigger>
+                </DataTemplate.Triggers>
+            </DataTemplate>
+            <Style x:Key="GCM_Style_SavedGrid" TargetType="{x:Type local:ItemsSelector}" BasedOn="{StaticResource A_Style_Carousel6ItemList}">
+                <Setter Property="ClipToBounds" Value="False" />
+                <Setter Property="Margin" Value="0" />
+                <Setter Property="Width" Value="1396" />
+                <Setter Property="Height" Value="720" />
+                <Setter Property="VerticalAlignment" Value="Top" />
+                <Setter Property="HorizontalAlignment" Value="Left" />
+                <Setter Property="ItemTemplate" Value="{StaticResource GCM_DataTemplate_SavedTile}" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate>
+                            <local:VirtualizingScrollPanel x:Name="GCM_ScrollPanel" FocusItemIndex="1" ItemWidth="298" ItemHeight="232" IsItemsHost="True"
+                                Padding="298,0,0,0" Margin="0,12,0,0" SlideDuration="0:0:0.267"
+                                EmptyItemStyle="{StaticResource GCM_Style_SavedEmptyTile}"
+                                KeyboardNavigation.DirectionalNavigation="Contained" />
+                            <ControlTemplate.Triggers>
+                                <!-- the "Scroll animation" setting off (GridCarMenu's page text "0"): no slide -->
+                                <DataTrigger Binding="{Binding FH2Mod_Text_GridCarMenu_Slide}" Value="0">
+                                    <Setter TargetName="GCM_ScrollPanel" Property="SlideDuration" Value="0:0:0.001" />
+                                </DataTrigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+</ResourceDictionary>
+    </Page.Resources>
+
+    <Canvas x:Name="LayoutRoot" Style="{StaticResource A_Style_ScreenSize}">
+        <VisualStateManager.VisualStateGroups>
+            <VisualStateGroup x:Name="TypeStateGroup">
+                <VisualState x:Name="LiveryCatalogState">
+                    <Storyboard>
+                        <StringAnimationUsingKeyFrames Storyboard.TargetProperty="(ContentControl.Content)" Storyboard.TargetName="ContentControl_SceneTitle">
+                            <DiscreteStringKeyFrame KeyTime="0" Value="{local:Loc Livery.IDS_DesignCatalog}"/>
+                        </StringAnimationUsingKeyFrames>
+                        <ObjectAnimationUsingKeyFrames Storyboard.TargetProperty="Tag" Storyboard.TargetName="ItemList">
+                            <DiscreteObjectKeyFrame KeyTime="0" Value="{StaticResource A_ControlTemplate_Control_Carousel6_SimpleCarItem}"/>
+                        </ObjectAnimationUsingKeyFrames>
+                    </Storyboard>
+                </VisualState>
+                <VisualState x:Name="LiveryCatalogState_Save">
+                    <Storyboard>
+                        <StringAnimationUsingKeyFrames Storyboard.TargetProperty="(ContentControl.Content)" Storyboard.TargetName="ContentControl_SceneTitle">
+                            <DiscreteStringKeyFrame KeyTime="0" Value="{local:Loc Livery.IDS_SaveDesign}"/>
+                        </StringAnimationUsingKeyFrames>
+                        <ObjectAnimationUsingKeyFrames Storyboard.TargetProperty="Tag" Storyboard.TargetName="ItemList">
+                            <DiscreteObjectKeyFrame KeyTime="0" Value="{StaticResource A_ControlTemplate_Control_Carousel6_SimpleCarItem}"/>
+                        </ObjectAnimationUsingKeyFrames>
+                    </Storyboard>
+                </VisualState>
+                <VisualState x:Name="LiveryGroupState">
+                    <Storyboard>
+                        <StringAnimationUsingKeyFrames Storyboard.TargetProperty="(ContentControl.Content)" Storyboard.TargetName="ContentControl_SceneTitle">
+                            <DiscreteStringKeyFrame KeyTime="0" Value="{local:Loc Livery.IDS_ChooseLayerGroup}"/>
+                        </StringAnimationUsingKeyFrames>
+                    </Storyboard>
+                </VisualState>
+                <VisualState x:Name="LiveryGroupState_Save">
+                    <Storyboard>
+                        <StringAnimationUsingKeyFrames Storyboard.TargetProperty="(ContentControl.Content)" Storyboard.TargetName="ContentControl_SceneTitle">
+                            <DiscreteStringKeyFrame KeyTime="0" Value="{local:Loc Livery.IDS_SaveDesign}"/>
+                        </StringAnimationUsingKeyFrames>
+                    </Storyboard>
+                </VisualState>
+                <VisualState x:Name="OptionsState">
+                    <Storyboard>
+                        <StringAnimationUsingKeyFrames Storyboard.TargetProperty="(ContentControl.Content)" Storyboard.TargetName="ContentControl_SceneTitle">
+                            <DiscreteStringKeyFrame KeyTime="0" Value="{local:Loc Livery.IDS_OptionLoadSavedOptionsID}"/>
+                        </StringAnimationUsingKeyFrames>
+                    </Storyboard>
+                </VisualState>
+                <VisualState x:Name="OptionsState_Save">
+                    <Storyboard>
+                        <StringAnimationUsingKeyFrames Storyboard.TargetProperty="(ContentControl.Content)" Storyboard.TargetName="ContentControl_SceneTitle">
+                            <DiscreteStringKeyFrame KeyTime="0" Value="{local:Loc Livery.IDS_SaveDesign}"/>
+                        </StringAnimationUsingKeyFrames>
+                    </Storyboard>
+                </VisualState>
+                <VisualState x:Name="PhotoState">
+                    <Storyboard>
+                        <StringAnimationUsingKeyFrames Storyboard.TargetProperty="(ContentControl.Content)" Storyboard.TargetName="ContentControl_SceneTitle">
+                            <DiscreteStringKeyFrame KeyTime="0" Value="{local:Loc Livery.IDS_SaveDesign}"/>
+                        </StringAnimationUsingKeyFrames>
+                        <ObjectAnimationUsingKeyFrames Storyboard.TargetProperty="(UIElement.Visibility)" Storyboard.TargetName="LayersInfo">
+                            <DiscreteObjectKeyFrame KeyTime="0" Value="{x:Static Visibility.Collapsed}"/>
+                        </ObjectAnimationUsingKeyFrames>
+                        <DoubleAnimationUsingKeyFrames Storyboard.TargetProperty="(UIElement.Opacity)" Storyboard.TargetName="CentrePanel">
+                            <EasingDoubleKeyFrame KeyTime="0" Value="0"/>
+                        </DoubleAnimationUsingKeyFrames>
+                        <DoubleAnimationUsingKeyFrames Storyboard.TargetProperty="(UIElement.Opacity)" Storyboard.TargetName="RightPanel">
+                            <EasingDoubleKeyFrame KeyTime="0" Value="0"/>
+                        </DoubleAnimationUsingKeyFrames>
+                    </Storyboard>
+                </VisualState>
+                <!-- ReplayState is used ONLY for SAVING replays -->
+                <VisualState x:Name="ReplayState">
+                </VisualState>
+                <!-- NOTE TuneState is not used - A_LoadSaveTuning is a separate scene -->
+                <VisualState x:Name="TuneState">
+                </VisualState>
+            </VisualStateGroup>
+            <VisualStateGroup x:Name="CarStatsStateGroup">
+                <VisualState x:Name="PerformanceBarsState"/>
+                <VisualState x:Name="PerformanceStatsState"/>
+            </VisualStateGroup>
+        </VisualStateManager.VisualStateGroups>
+
+        <Grid>
+            <!-- Help Panel -->
+            <ContentControl x:Name="BottomBar" Style="{StaticResource A_Style_ButtonBar}">
+                <ContentControl x:Name="DefaultHelpPanel"
+                    Style="{StaticResource A_Style_ContentControl_DefaultButtonBar}" />
+            </ContentControl>
+    
+            <Border Style="{StaticResource A_Style_Border_ScenePadding}">
+                <Grid Style="{StaticResource A_Style_FrameworkElement_ScreenTilt}">
+                    <Grid Style="{StaticResource A_Style_FrameworkElement_DefaultTransition_0}">
+                        <StackPanel Margin="0, 24, 0, 0">
+                            <!-- (the page's visual states set the title) -->
+                            <ContentControl x:Name="ContentControl_SceneTitle" Content="{local:Loc Livery.IDS_SaveDesign}"
+                                            Style="{StaticResource A_Style_ContentControl_ScreenTitleBlock}" HorizontalAlignment="Left" VerticalAlignment="Top" />
+                            <Grid Margin="0, 12, 0, 0" Height="720">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="360" />
+                                    <ColumnDefinition Width="8" />
+                                    <ColumnDefinition />
+                                </Grid.ColumnDefinitions>
+
+                                <!-- the info panel's frosted glass shows the tiles sliding under it (as the car page's) -->
+                                <local:FZMaterialGlassCapture Grid.Column="0" Panel.ZIndex="5" />
+
+                                <Grid x:Name="CentreContent" Panel.ZIndex="10" Grid.Column="0" VerticalAlignment="Top" Margin="0,12,0,0" Height="696"
+                                      DataContext="{Binding SelectedItem, ElementName=ItemList}">
+                                    <Grid x:Name="LeftPanel">
+                                        <local:FZMaterial Style="{StaticResource A_Style_FZMaterial_GlassPanel_Background}" />
+                                        <StackPanel>
+                                            <!-- the creator's gamer picture (as the designs page) -->
+                                            <Grid Height="200">
+                                                <!-- asked for as the page opens, the converter gives a picture not loaded yet (white until another one
+                                                     is selected): the game's fallback picture first, the creator's from a moment later (GCM_PicTimer) -->
+                                                <Border x:Name="GCM_PicTimer" Width="1" Height="1" HorizontalAlignment="Left" VerticalAlignment="Top" Tag="0">
+                                                    <Border.Style>
+                                                        <Style TargetType="Border">
+                                                            <Style.Triggers>
+                                                                <EventTrigger RoutedEvent="FrameworkElement.Loaded">
+                                                                    <BeginStoryboard>
+                                                                        <Storyboard>
+                                                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetProperty="(FrameworkElement.Tag)" BeginTime="0:0:1.5">
+                                                                                <DiscreteObjectKeyFrame KeyTime="0" Value="1"/>
+                                                                            </ObjectAnimationUsingKeyFrames>
+                                                                        </Storyboard>
+                                                                    </BeginStoryboard>
+                                                                </EventTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </Border.Style>
+                                                </Border>
+                                                <local:FZMaterial Width="168" Height="168" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                                    <local:FZMaterial.Style>
+                                                        <Style TargetType="local:FZMaterial">
+                                                            <Setter Property="ImageSource" Value="{StaticResource A_BitmapImage_GamerPicFallback}" />
+                                                            <Style.Triggers>
+                                                                <DataTrigger Binding="{Binding Tag, ElementName=GCM_PicTimer}" Value="1">
+                                                                    <Setter Property="ImageSource" Value="{Binding UserProfile, Converter={StaticResource A_GamerPicConverter}, ConverterParameter={StaticResource GCM_Size_GamerPic}}" />
+                                                                </DataTrigger>
+                                                            </Style.Triggers>
+                                                        </Style>
+                                                    </local:FZMaterial.Style>
+                                                </local:FZMaterial>
+                                                <local:FZMaterial VerticalAlignment="Bottom" Style="{StaticResource A_Style_FZMaterial_Panel_Divider}" Height="2" />
+                                            </Grid>
+                                            <ContentControl Content="{Binding DisplayName}" Style="{StaticResource A_Style_ContentControl_Header}" />
+                                            <!-- the design's car (designs of any car are listed): its maker, then its name -->
+                                            <ItemsControl Style="{StaticResource A_Style_ItemsControl_DesignSelection_InfoBlock}"
+                                                          Visibility="{Binding IsNewItem, Converter={StaticResource InverseBoolVisConverter}}">
+                                                <local:FZTextBlock Text="{Binding CarMakeName}" Style="{StaticResource A_Style_FZTextBlock_DesignSelection_InfoLabel}" />
+                                                <local:FZTextBlock Text="{Binding CarDisplayName}" Style="{StaticResource A_Style_FZTextBlock_DesignSelection_InfoValue}" />
+                                            </ItemsControl>
+                                            <ItemsControl x:Name="LayersInfo" Style="{StaticResource A_Style_ItemsControl_DesignSelection_InfoBlock}">
+                                                <local:FZTextBlock Text="{local:Loc Storefront.IDS_LabelLayers}" Style="{StaticResource A_Style_FZTextBlock_DesignSelection_InfoLabel}" />
+                                                <local:FZTextBlock Text="{Binding CurrentLayerCount}" Style="{StaticResource A_Style_FZTextBlock_DesignSelection_InfoValue}" />
+                                            </ItemsControl>
+                                            <ItemsControl x:Name="DateInfo" Style="{StaticResource A_Style_ItemsControl_DesignSelection_InfoBlock}">
+                                                <local:FZTextBlock Text="{local:Loc Storefront.IDS_LabelDate}" Style="{StaticResource A_Style_FZTextBlock_DesignSelection_InfoLabel}" />
+                                                <local:FZTextBlock Text="{Binding DateCreated}" Style="{StaticResource A_Style_FZTextBlock_DesignSelection_InfoValue}" />
+                                            </ItemsControl>
+                                            <!-- the last block: no divider under it -->
+                                            <StackPanel x:Name="CreatorInfo" Margin="25,20,25,0">
+                                                <local:FZTextBlock Text="{local:Loc Storefront.IDS_LabelCreator}" Style="{StaticResource A_Style_FZTextBlock_DesignSelection_InfoLabel}" />
+                                                <local:FZTextBlock Text="{Binding UserProfile.FormattedGamertag}" Style="{StaticResource A_Style_FZTextBlock_DesignSelection_InfoValue}" />
+                                            </StackPanel>
+                                            <!-- a shared design's popularity -->
+                                            <Grid Visibility="{Binding IsLocalFile, Converter={StaticResource BoolVisConverter}}">
+                                                <Grid Visibility="{Binding IsPopularityReady, Converter={StaticResource BoolVisConverter}}">
+                                                    <StackPanel x:Name="PopularityInfo" Margin="25,20,25,0" Visibility="{Binding IsShared, Converter={StaticResource BoolVisConverter}}">
+                                                        <local:FZTextBlock Text="{local:Loc Storefront.IDS_LabelPopularity}" Style="{StaticResource A_Style_FZTextBlock_DesignSelection_InfoLabel}" />
+                                                        <local:DeltaProgressBar Style="{StaticResource A_Style_DeltaProgressBar_Popularity}" HorizontalAlignment="Left" Margin="0,8,0,0"
+                                                                                BaseValue="{Binding Popularity}" NewValue="{Binding Popularity}" />
+                                                    </StackPanel>
+                                                </Grid>
+                                            </Grid>
+                                        </StackPanel>
+                                    </Grid>
+                                    <!-- the original page's other panels, kept for its visual states, not shown -->
+                                    <Grid x:Name="CentrePanel" Visibility="Collapsed" />
+                                    <ContentControl x:Name="RightPanel" Visibility="Collapsed" />
+                                </Grid>
+
+                                <Grid Grid.Column="2" KeyboardNavigation.DirectionalNavigation="Contained">
+                                    <local:ItemsSelector x:Name="ItemList" Style="{StaticResource GCM_Style_SavedGrid}" ItemsSource="{Binding ListItemsSource}"
+                                                         Tag="{StaticResource A_ControlTemplate_Control_Carousel6_UniformScaledItemContent}" />
+                                </Grid>
+                            </Grid>
+                        </StackPanel>
+                    </Grid>
+                </Grid>
+            </Border>
+        </Grid>
+    </Canvas>
+</Page>

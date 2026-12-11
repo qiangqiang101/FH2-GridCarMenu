@@ -58,16 +58,12 @@ void layout_set_on_scrolled(void (*fn)());
 // grouped layout isn't in use or the panel isn't known yet.
 bool layout_scroll_to_column_of(int index);
 
-// Scrolling slides: after a scroll above (set at once, so the game finds the tile it focuses in view), right after the
-// focus, layout_scroll_start puts the grid back where it was shown and starts sliding it there; layout_scroll_step,
-// once a frame from the grid's update, moves it on (true while it's still sliding: the update is asked for again).
-void layout_scroll_start();
-bool layout_scroll_step();
-bool layout_scroll_sliding();
-// The slide: how far right of its offset the panel is drawn now (the XAML's GridCarMenu_SlideX transform), and a
-// callback when it changes (the page texts are read again).
-float layout_shift();
-void layout_set_on_shift(void (*fn)());
+// The "Placeholders" setting: the grid's empty cells show the game's frosted empty tile (off: nothing).
+void layout_set_placeholders(bool on);
+// The D-pad in a designs / photos grid: a navigation command (0x17..0x1A) for `list`'s page. True if handled.
+bool layout_plain_nav(void* list, int id, bool pressed);
+// The tab row's slide pace (gridcarmenu.cpp): the time constant of its chase, in ms.
+inline constexpr double kSlideChaseMs = 70.0;   // 95 % of the way in ~210 ms
 
 // Before the D-pad moves the focus to item `index`: if its tile isn't made (off screen), scrolls just far enough
 // to show its column, so the panel makes it and the focus can land on it. False if nothing needed doing.

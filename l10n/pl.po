@@ -86,3 +86,19 @@ msgstr "Przejdź do producenta"
 msgctxt "row.JumpToManufacturer.description2"
 msgid "Which Jump to manufacturer the car pages (View) and Rim Style (Y) use: Grid Car Menu's, a grid of the page's groups or rim makers, or Extra Options' own."
 msgstr "Którego Przejdź do producenta używają strony samochodów (View) i styl felg (Y): z Grid Car Menu, siatki grup lub producentów felg, czy z Extra Options."
+
+msgctxt "row.Slide.label"
+msgid "Scroll animation"
+msgstr "Animacja przewijania"
+
+msgctxt "row.Slide.description"
+msgid "The grid of cars and the group tabs slide when they scroll. Off: they move at once."
+msgstr "Siatka samochodów i karty grup przesuwają się płynnie. Wyłączona: zmieniają się od razu."
+
+msgctxt "row.Placeholders.label"
+msgid "Empty tile placeholders"
+msgstr "Puste kafelki"
+
+msgctxt "row.Placeholders.description"
+msgid "The grid's empty cells show a frosted tile. Turning it on can cost some frame rate."
+msgstr "Puste pola siatki pokazują matowy kafelek. Włączenie może obniżyć płynność."

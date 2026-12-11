@@ -86,3 +86,19 @@ msgstr "Vai al costruttore"
 msgctxt "row.JumpToManufacturer.description2"
 msgid "Which Jump to manufacturer the car pages (View) and Rim Style (Y) use: Grid Car Menu's, a grid of the page's groups or rim makers, or Extra Options' own."
 msgstr "Quale Vai al costruttore usano le pagine delle auto (View) e lo stile dei cerchi (Y): quello di Grid Car Menu, una griglia dei gruppi o dei produttori di cerchi, o quello di Extra Options."
+
+msgctxt "row.Slide.label"
+msgid "Scroll animation"
+msgstr "Animazione di scorrimento"
+
+msgctxt "row.Slide.description"
+msgid "The grid of cars and the group tabs slide when they scroll. Off: they move at once."
+msgstr "La griglia delle auto e le schede dei gruppi scorrono in modo fluido. Disattivata: si spostano subito."
+
+msgctxt "row.Placeholders.label"
+msgid "Empty tile placeholders"
+msgstr "Riquadri vuoti"
+
+msgctxt "row.Placeholders.description"
+msgid "The grid's empty cells show a frosted tile. Turning it on can cost some frame rate."
+msgstr "Le caselle vuote della griglia mostrano un riquadro smerigliato. Attivarlo può ridurre la fluidità."

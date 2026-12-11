@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(gridcarmenu VERSION 1.0.5 LANGUAGES C CXX RC)
+project(gridcarmenu VERSION 1.1.0 LANGUAGES C CXX RC)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -18,7 +18,7 @@ target_compile_definitions(gridcarmenu PRIVATE
     GRIDCARMENU_VER_PATCH=${PROJECT_VERSION_PATCH})
 set_target_properties(gridcarmenu PROPERTIES OUTPUT_NAME GridCarMenu PREFIX "")
 set_source_files_properties(src/gridcarmenu.rc PROPERTIES OBJECT_DEPENDS
-    "${CMAKE_CURRENT_SOURCE_DIR}/xaml/A_CarSelect.xaml;${CMAKE_CURRENT_SOURCE_DIR}/xaml/A_MessageBox.xaml")
+    "${CMAKE_CURRENT_SOURCE_DIR}/xaml/A_CarSelect.xaml;${CMAKE_CURRENT_SOURCE_DIR}/xaml/A_MessageBox.xaml;${CMAKE_CURRENT_SOURCE_DIR}/xaml/A_RecommendedDesigns.xaml;${CMAKE_CURRENT_SOURCE_DIR}/xaml/A_PhotoCuration.xaml;${CMAKE_CURRENT_SOURCE_DIR}/xaml/A_LoadSave.xaml;${CMAKE_CURRENT_SOURCE_DIR}/xaml/A_CarSelectBarnFinds.xaml")
 if(NOT MSVC)
     target_compile_options(gridcarmenu PRIVATE -Wall -Wextra -fms-extensions)
     target_link_options(gridcarmenu PRIVATE -static)

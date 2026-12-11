@@ -86,3 +86,19 @@ msgstr "Ir para fabricante"
 msgctxt "row.JumpToManufacturer.description2"
 msgid "Which Jump to manufacturer the car pages (View) and Rim Style (Y) use: Grid Car Menu's, a grid of the page's groups or rim makers, or Extra Options' own."
 msgstr "Qual Ir para fabricante as páginas de carros (View) e o estilo de rodas (Y) usam: o do Grid Car Menu, uma grade de grupos ou fabricantes de rodas, ou o do Extra Options."
+
+msgctxt "row.Slide.label"
+msgid "Scroll animation"
+msgstr "Animação de rolagem"
+
+msgctxt "row.Slide.description"
+msgid "The grid of cars and the group tabs slide when they scroll. Off: they move at once."
+msgstr "A grade de carros e as abas de grupo deslizam ao rolar. Desativada: elas mudam na hora."
+
+msgctxt "row.Placeholders.label"
+msgid "Empty tile placeholders"
+msgstr "Blocos vazios"
+
+msgctxt "row.Placeholders.description"
+msgid "The grid's empty cells show a frosted tile. Turning it on can cost some frame rate."
+msgstr "As casas vazias da grade mostram um bloco fosco. Ativar pode reduzir a taxa de quadros."

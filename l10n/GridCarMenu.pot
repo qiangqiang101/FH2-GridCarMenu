@@ -6,70 +6,96 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "X-Domain: GridCarMenu\n"
 
-#: src/gridcarmenu.cpp:671
+#: src/gridcarmenu.cpp:836
 #, max-length:450
 msgctxt "mod.description"
 msgid "Shows the Autoshow and My Cars as a grid of car tiles instead of a single row."
 msgstr ""
 
 #. the switch that turns the mod on and off (the mod's name)
-#: src/gridcarmenu.cpp:683
+#: src/gridcarmenu.cpp:848
 #, max-length:30
 msgctxt "row.Grid.label"
 msgid "Grid Car Menu"
 msgstr ""
 
-#: src/gridcarmenu.cpp:684
+#: src/gridcarmenu.cpp:849
 #, max-length:450
 msgctxt "row.Grid.description"
 msgid "Autoshow and My Cars as a grid of tiles."
 msgstr ""
 
 #. the car's picture on the tiles: seen from the front / from the side
-#: src/gridcarmenu.cpp:692
+#: src/gridcarmenu.cpp:857
 #, max-length:12
 msgctxt "row.Picture.choice.0"
 msgid "Front"
 msgstr ""
 
-#: src/gridcarmenu.cpp:693
+#: src/gridcarmenu.cpp:858
 #, max-length:12
 msgctxt "row.Picture.choice.1"
 msgid "Side"
 msgstr ""
 
-#: src/gridcarmenu.cpp:697
+#: src/gridcarmenu.cpp:862
 #, max-length:30
 msgctxt "row.Picture.label"
 msgid "Car pictures"
 msgstr ""
 
-#: src/gridcarmenu.cpp:698
+#: src/gridcarmenu.cpp:863
 #, max-length:450
 msgctxt "row.Picture.description"
 msgid "The picture of each car on the tiles: from the front, or from the side."
 msgstr ""
 
+#. the switch for the grid's and the tabs' sliding when they scroll
+#: src/gridcarmenu.cpp:880
+#, max-length:30
+msgctxt "row.Slide.label"
+msgid "Scroll animation"
+msgstr ""
+
+#: src/gridcarmenu.cpp:881
+#, max-length:450
+msgctxt "row.Slide.description"
+msgid "The grid of cars and the group tabs slide when they scroll. Off: they move at once."
+msgstr ""
+
+#. the switch for the frosted tiles in the grid's empty cells
+#: src/gridcarmenu.cpp:892
+#, max-length:30
+msgctxt "row.Placeholders.label"
+msgid "Empty tile placeholders"
+msgstr ""
+
+#: src/gridcarmenu.cpp:893
+#, max-length:450
+msgctxt "row.Placeholders.description"
+msgid "The grid's empty cells show a frosted tile. Turning it on can cost some frame rate."
+msgstr ""
+
 #. which mod's Jump to manufacturer the car pages use
-#: src/make_jump.cpp:527
+#: src/make_jump.cpp:522
 #, max-length:12
 msgctxt "row.JumpToManufacturer.choice.0"
 msgid "Grid Car Menu"
 msgstr ""
 
-#: src/make_jump.cpp:528
+#: src/make_jump.cpp:523
 #, max-length:12
 msgctxt "row.JumpToManufacturer.choice.1"
 msgid "Extra Options"
 msgstr ""
 
-#: src/make_jump.cpp:532
+#: src/make_jump.cpp:527
 #, max-length:30
 msgctxt "row.JumpToManufacturer.label"
 msgid "Jump to manufacturer"
 msgstr ""
 
-#: src/make_jump.cpp:533
+#: src/make_jump.cpp:528
 msgctxt "row.JumpToManufacturer.description2"
 msgid "Which Jump to manufacturer the car pages (View) and Rim Style (Y) use: Grid Car Menu's, a grid of the page's groups or rim makers, or Extra Options' own."
 msgstr ""

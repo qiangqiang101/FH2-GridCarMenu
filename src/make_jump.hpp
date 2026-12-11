@@ -22,4 +22,7 @@ void make_jump_init(const FH2ModApi* api, FH2Mod* mod, const wchar_t* azimuth_di
 // From the hook thread: the hooks (none if Extra Options' Jump to manufacturer is the one in use).
 bool make_jump_install(char* base);
 
+// From the car page's update (gridcarmenu.cpp), once a frame while the car page is open.
+void make_jump_car_update(void* page);
+
 } // namespace gcm

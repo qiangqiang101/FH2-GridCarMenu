@@ -86,3 +86,19 @@ msgstr "Ir al fabricante"
 msgctxt "row.JumpToManufacturer.description2"
 msgid "Which Jump to manufacturer the car pages (View) and Rim Style (Y) use: Grid Car Menu's, a grid of the page's groups or rim makers, or Extra Options' own."
 msgstr "Qué Ir al fabricante usan las páginas de coches (View) y el estilo de llantas (Y): el de Grid Car Menu, una cuadrícula de grupos o fabricantes de llantas, o el de Extra Options."
+
+msgctxt "row.Slide.label"
+msgid "Scroll animation"
+msgstr "Animación de desplazamiento"
+
+msgctxt "row.Slide.description"
+msgid "The grid of cars and the group tabs slide when they scroll. Off: they move at once."
+msgstr "La cuadrícula de coches y las pestañas de grupo se deslizan al desplazarse. Desactivada: se mueven al instante."
+
+msgctxt "row.Placeholders.label"
+msgid "Empty tile placeholders"
+msgstr "Fichas vacías"
+
+msgctxt "row.Placeholders.description"
+msgid "The grid's empty cells show a frosted tile. Turning it on can cost some frame rate."
+msgstr "Las casillas vacías de la cuadrícula muestran una ficha esmerilada. Activarlo puede reducir la fluidez."

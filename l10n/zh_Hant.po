@@ -86,3 +86,19 @@ msgstr "跳至製造商"
 msgctxt "row.JumpToManufacturer.description2"
 msgid "Which Jump to manufacturer the car pages (View) and Rim Style (Y) use: Grid Car Menu's, a grid of the page's groups or rim makers, or Extra Options' own."
 msgstr "車輛頁面 (View) 和輪圈樣式 (Y) 使用的跳至製造商：Grid Car Menu 的 (群組或輪圈製造商的格狀排列) 或 Extra Options 的。"
+
+msgctxt "row.Slide.label"
+msgid "Scroll animation"
+msgstr "捲動動畫"
+
+msgctxt "row.Slide.description"
+msgid "The grid of cars and the group tabs slide when they scroll. Off: they move at once."
+msgstr "車輛格狀排列和群組分頁捲動時會平滑移動。關閉：立即移動。"
+
+msgctxt "row.Placeholders.label"
+msgid "Empty tile placeholders"
+msgstr "空白圖塊"
+
+msgctxt "row.Placeholders.description"
+msgid "The grid's empty cells show a frosted tile. Turning it on can cost some frame rate."
+msgstr "格狀排列的空格會顯示霧面圖塊。開啟可能會降低畫面更新率。"
