@@ -61,13 +61,24 @@ FRAME = '''            <Border Style="{StaticResource A_Style_Border_ScenePaddin
                                                 <local:FZTextBlock Text="{Binding CarMakeName}" Style="{StaticResource A_Style_FZTextBlock_DesignSelection_InfoLabel}" />
                                                 <local:FZTextBlock Text="{Binding CarDisplayName}" Style="{StaticResource A_Style_FZTextBlock_DesignSelection_InfoValue}" />
                                             </ItemsControl>
-                                            <ItemsControl x:Name="LayersInfo" Style="{StaticResource A_Style_ItemsControl_DesignSelection_InfoBlock}">
-                                                <local:FZTextBlock Text="{local:Loc Storefront.IDS_LabelLayers}" Style="{StaticResource A_Style_FZTextBlock_DesignSelection_InfoLabel}" />
-                                                <local:FZTextBlock Text="{Binding CurrentLayerCount}" Style="{StaticResource A_Style_FZTextBlock_DesignSelection_InfoValue}" />
-                                            </ItemsControl>
-                                            <ItemsControl x:Name="DateInfo" Style="{StaticResource A_Style_ItemsControl_DesignSelection_InfoBlock}">
-                                                <local:FZTextBlock Text="{local:Loc Storefront.IDS_LabelDate}" Style="{StaticResource A_Style_FZTextBlock_DesignSelection_InfoLabel}" />
-                                                <local:FZTextBlock Text="{Binding DateCreated}" Style="{StaticResource A_Style_FZTextBlock_DesignSelection_InfoValue}" />
+                                            <!-- layers and date side by side, one row (the panel's height has room for popularity then);
+                                                 LayersInfo collapsed (the page's photo state) leaves the date at the left -->
+                                            <ItemsControl Style="{StaticResource A_Style_ItemsControl_DesignSelection_InfoBlock}">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <!-- a divider at its right, from the row's divider above to the one below (the block's 20 px margins) -->
+                                                    <Grid x:Name="LayersInfo" Width="140">
+                                                        <StackPanel>
+                                                            <local:FZTextBlock Text="{local:Loc Storefront.IDS_LabelLayers}" Style="{StaticResource A_Style_FZTextBlock_DesignSelection_InfoLabel}" />
+                                                            <local:FZTextBlock Text="{Binding CurrentLayerCount}" Style="{StaticResource A_Style_FZTextBlock_DesignSelection_InfoValue}" />
+                                                        </StackPanel>
+                                                        <local:FZMaterial Style="{StaticResource A_Style_FZMaterial_Panel_Divider}" Width="2" HorizontalAlignment="Right"
+                                                                          VerticalAlignment="Stretch" Margin="0,-20,14,-20" />
+                                                    </Grid>
+                                                    <StackPanel x:Name="DateInfo">
+                                                        <local:FZTextBlock Text="{local:Loc Storefront.IDS_LabelDate}" Style="{StaticResource A_Style_FZTextBlock_DesignSelection_InfoLabel}" />
+                                                        <local:FZTextBlock Text="{Binding DateCreated}" Style="{StaticResource A_Style_FZTextBlock_DesignSelection_InfoValue}" />
+                                                    </StackPanel>
+                                                </StackPanel>
                                             </ItemsControl>
                                             <!-- the last block: no divider under it -->
                                             <StackPanel x:Name="CreatorInfo" Margin="25,20,25,0">
@@ -77,10 +88,14 @@ FRAME = '''            <Border Style="{StaticResource A_Style_Border_ScenePaddin
                                             <!-- a shared design's popularity -->
                                             <Grid Visibility="{Binding IsLocalFile, Converter={StaticResource BoolVisConverter}}">
                                                 <Grid Visibility="{Binding IsPopularityReady, Converter={StaticResource BoolVisConverter}}">
-                                                    <StackPanel x:Name="PopularityInfo" Margin="25,20,25,0" Visibility="{Binding IsShared, Converter={StaticResource BoolVisConverter}}">
-                                                        <local:FZTextBlock Text="{local:Loc Storefront.IDS_LabelPopularity}" Style="{StaticResource A_Style_FZTextBlock_DesignSelection_InfoLabel}" />
-                                                        <local:DeltaProgressBar Style="{StaticResource A_Style_DeltaProgressBar_Popularity}" HorizontalAlignment="Left" Margin="0,8,0,0"
-                                                                                BaseValue="{Binding Popularity}" NewValue="{Binding Popularity}" />
+                                                    <!-- a divider over it (with it: none when it isn't shown) -->
+                                                    <StackPanel x:Name="PopularityInfo" Margin="0,20,0,0" Visibility="{Binding IsShared, Converter={StaticResource BoolVisConverter}}">
+                                                        <local:FZMaterial Style="{StaticResource A_Style_FZMaterial_Panel_Divider}" Height="2" />
+                                                        <StackPanel Margin="25,20,25,0">
+                                                            <local:FZTextBlock Text="{local:Loc Storefront.IDS_LabelPopularity}" Style="{StaticResource A_Style_FZTextBlock_DesignSelection_InfoLabel}" />
+                                                            <local:DeltaProgressBar Style="{StaticResource A_Style_DeltaProgressBar_Popularity}" HorizontalAlignment="Left" Margin="0,8,0,0"
+                                                                                    BaseValue="{Binding Popularity}" NewValue="{Binding Popularity}" />
+                                                        </StackPanel>
                                                     </StackPanel>
                                                 </Grid>
                                             </Grid>

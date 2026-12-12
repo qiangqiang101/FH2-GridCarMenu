@@ -67,8 +67,28 @@ bool load_page(const void** data, size_t* size) {
     return *data && *size;
 }
 
-// Another page of the DLL's (an RCDATA resource) in place of the game's.
-void install_resource_page(const wchar_t* resource, const char* path) {
+// The "Car pictures" setting's side pictures, in a copy of a page: the tile picture's binding `from` (found as `at`, which
+// holds it) becomes BigThumbnail. The side picture has more room around the car than the front one: it's drawn larger
+// (kSideScale, from its middle) in the same place, over the tile's empty space above and below it, and 12 px higher, clear
+// of the status icons at the bottom right (the transform's translation applies after the scale). False if `at` isn't there.
+bool use_side_picture(std::string& page, const char* at, const char* from) {
+    constexpr const char* kSideScale = "1.2";
+    const size_t a = page.find(at);
+    if (a == std::string::npos) return false;
+    const size_t b   = page.find(from, a);
+    const size_t end = b == std::string::npos ? b : page.find("/>", b);
+    if (end == std::string::npos) return false;
+    page.replace(end, 2, std::string("RenderTransformOrigin=\"0.5,0.5\"><local:FZMaterial.RenderTransform><TransformGroup><ScaleTransform ScaleX=\"") +
+                             kSideScale + "\" ScaleY=\"" + kSideScale +
+                             "\" /><TranslateTransform Y=\"-12\" /></TransformGroup></local:FZMaterial.RenderTransform></local:FZMaterial>");
+    page.replace(b, std::strlen(from), "ImageSource=\"{Binding BigThumbnail}\"");
+    return true;
+}
+
+// Another page of the DLL's (an RCDATA resource) in place of the game's. With `side_at` / `side_from`: its tile picture
+// follows the "Car pictures" setting (use_side_picture).
+void install_resource_page(const wchar_t* resource, const char* path, const char* side_at = nullptr,
+                           const char* side_from = nullptr) {
     HMODULE self = nullptr;
     if (!GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
                             reinterpret_cast<LPCWSTR>(&install_resource_page), &self))
@@ -76,7 +96,14 @@ void install_resource_page(const wchar_t* resource, const char* path) {
     HRSRC res   = FindResourceW(self, resource, reinterpret_cast<LPCWSTR>(RT_RCDATA));
     HGLOBAL mem = res ? LoadResource(self, res) : nullptr;
     const void* data = mem ? LockResource(mem) : nullptr;
-    if (!data || !g_api->set_file(g_mod, path, data, SizeofResource(self, res)))
+    size_t size      = data ? SizeofResource(self, res) : 0;
+    std::string side;
+    if (data && side_at && read_picture() == 1) {
+        side.assign(static_cast<const char*>(data), size);
+        if (use_side_picture(side, side_at, side_from)) data = side.data(), size = side.size();
+        else logf("%s: its tiles' picture wasn't found; they show the cars from the front", path);
+    }
+    if (!data || !g_api->set_file(g_mod, path, data, size))
         logf("could not replace %s", path);
 }
 
@@ -91,18 +118,8 @@ void install_page() {
     std::string side;
     if (read_picture() == 1) {
         side.assign(static_cast<const char*>(data), size);
-        // The side picture has more room around the car than the front one: it's drawn larger (kSideScale, from its
-        // middle) in the same place, over the tile's empty space above and below it.
-        constexpr const char* kSideScale = "1.2";
-        const std::string from = "ImageSource=\"{Binding SmallThumbnail}\"";
-        const size_t at  = side.find(from);
-        const size_t end = at == std::string::npos ? at : side.find("/>", at);
-        if (end != std::string::npos) {
-            // ... and 12 px higher, clear of the status icons at the bottom right (the transform's translation applies after the scale).
-            side.replace(end, 2, std::string("RenderTransformOrigin=\"0.5,0.5\"><local:FZMaterial.RenderTransform><TransformGroup><ScaleTransform ScaleX=\"") +
-                                     kSideScale + "\" ScaleY=\"" + kSideScale +
-                                     "\" /><TranslateTransform Y=\"-12\" /></TransformGroup></local:FZMaterial.RenderTransform></local:FZMaterial>");
-            side.replace(at, from.size(), "ImageSource=\"{Binding BigThumbnail}\"");
+        const char* from = "ImageSource=\"{Binding SmallThumbnail}\"";
+        if (use_side_picture(side, from, from)) {
             data = side.data(), size = side.size();
             logf("the tiles show the cars from the side");
         }
@@ -918,8 +935,11 @@ FH2MOD_EXPORT int fh2mod_init(const FH2ModApi* api) {
         install_page();
         install_resource_page(L"DESIGNS_XAML", "UI/Scenes/Anthem/A_RecommendedDesigns.xaml");   // the designs' grid
         install_resource_page(L"PHOTOS_XAML", "UI/Scenes/Anthem/A_PhotoCuration.xaml");          // the Photo Gallery's grid
-        install_resource_page(L"LOADSAVE_XAML", "UI/Scenes/Anthem/A_LoadSave.xaml");              // the garage's My Designs
-        install_resource_page(L"BARNFINDS_XAML", "UI/Scenes/Anthem/A_CarSelectBarnFinds.xaml");   // Barn Finds
+        // the garage's My Designs and Barn Finds: their tiles' car picture follows the "Car pictures" setting
+        install_resource_page(L"LOADSAVE_XAML", "UI/Scenes/Anthem/A_LoadSave.xaml",
+                              "ImageSource=\"{Binding Thumbnail}\" Stretch=\"Uniform\" Width=\"256\"", "ImageSource=\"{Binding Thumbnail}\"");
+        install_resource_page(L"BARNFINDS_XAML", "UI/Scenes/Anthem/A_CarSelectBarnFinds.xaml",
+                              "x:Name=\"TilePicture\" ImageSource=\"{Binding SmallThumbnail}\"", "ImageSource=\"{Binding SmallThumbnail}\"");
         if (api->api_version >= 11) api->add_page_text(g_mod, "GridCarMenu_LongName", &long_name, nullptr);
         else logf("this FH2 Mod Platform (API %d) is too old for the group tabs and long names (they need API 11); "
                   "use the DWrite.dll that comes with GridCarMenu", api->api_version);
