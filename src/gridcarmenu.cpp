@@ -368,6 +368,24 @@ void on_unsorted() {
     poke_tick();
 }
 
+// The page's sort (page+0xA14, game+0xCA29D0's column for it: 0 MakeName, 1 PerformanceIndex, 2 Year, 3 CarValue,
+// 4 CarPackOfferId, 5 IsPhotoCaptured, 6 CarBucket) as the layout's key (0 manufacturer, 1 class, 2 decade,
+// 3 championship, 4 value), or -1.
+int page_sort_key() {
+    char* page = static_cast<char*>(g_page_obj);
+    if (!page) return -1;
+    int sort = -1;
+    __try { sort = *reinterpret_cast<int*>(page + 0xA14); } __except (EXCEPTION_EXECUTE_HANDLER) { return -1; }
+    switch (sort) {
+        case 0: return 0;
+        case 1: return 1;
+        case 2: return 2;
+        case 3: return 4;
+        case 6: return 3;
+        default: return -1;
+    }
+}
+
 void apply_sort() {
     char* page = static_cast<char*>(g_page_obj);
     if (!page || !car_page_alive()) return;
@@ -498,10 +516,50 @@ bool plain_nav_safe(void* element, int id, bool pressed) {
     return false;
 }
 
+// LB / RB into or out of GridCarMenu's own groups (the buy button's, the current car's, the recommended cars'): the
+// page's own LB / RB go by the sort's key (the previous or next manufacturer...), which knows nothing of them (from the
+// current car, first after the buy button, LB found no manufacturer before it and refused). There, the first car of
+// the group before or after is selected here, and the grid puts its group at the left edge. True if handled.
+volatile LONG g_bumper_held = 0;   // the bumper whose press was handled here (its release is too): 0x13 / 0x14
+bool group_bumper(int id) {
+    if (!g_list || !gcm::layout_active()) return false;
+    const int cur = get_selected_index(g_list);
+    const int g   = gcm::layout_group_of(cur);
+    const int to  = g + (id == 0x13 ? -1 : 1);
+    if (g < 0 || to < 0 || to >= gcm::layout_group_count()) return false;   // the page's own (or nothing) at the ends
+    if (gcm::layout_group_kind(g) == gcm::kGroupCars && gcm::layout_group_kind(to) == gcm::kGroupCars) return false;
+    int target = gcm::layout_group_first(to);
+    if (target < 0) return false;
+    void* boxed = nullptr;
+    reinterpret_cast<void** (*)(void**, const int*)>(g_base_ + 0x336A10)(&boxed, &target);
+    if (!boxed) return false;
+    arm_jump();   // the grid follows the selection, the group in its first column
+    reinterpret_cast<void (*)(void*, void*, void*)>(g_base_ + 0x15F8A70)(g_list, dp(0x36D1DD8), boxed);
+    reinterpret_cast<void (*)(void*, int)>(g_base_ + 0x140CAF0)(g_list, target);
+    release_obj(boxed);
+    if (g_api->api_version >= 10) g_api->play_ui_sound(g_mod, FH2_SOUND_SELECT);
+    return true;
+}
+bool group_bumper_safe(int id) {
+    __try {
+        return group_bumper(id);
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        return false;
+    }
+}
+
 bool dispatch_detour(void* element, int id, bool pressed) {
     // (Barn Finds is a car page too, set up as one: no GridList, its List a plain grid)
     if (element && (element != g_page_obj || !g_grid) && id >= 0x17 && id <= 0x1A && plain_nav_safe(element, id, pressed)) return true;
     if (!element || element != g_page_obj || !car_page_alive()) return g_dispatch_orig(element, id, pressed);
+    if ((id == 0x13 || id == 0x14) && gcm::layout_active()) {
+        if (!pressed && InterlockedCompareExchange(&g_bumper_held, 0, id) == id) return true;   // its press was handled here
+        if (pressed && group_bumper_safe(id)) {
+            InterlockedExchange(&g_bumper_held, id);
+            InterlockedExchange(&g_jump_armed, 1);
+            return true;
+        }
+    }
     if (element && element == g_page_obj && id == 0x14 && gcm::layout_active()) {
         // RB in the last group: the page's own "next manufacturer" goes somewhere in the middle of the list there.
         // Nothing comes after the last group, so RB does nothing (as LB does in the first).
@@ -584,6 +642,7 @@ DWORD WINAPI hook_thread(LPVOID) {
     gcm::layout_set_poke(&poke_tick);
     gcm::layout_set_on_built(&request_sync);     // the tabs need the groups: refresh them once they're known
     gcm::layout_set_on_unsorted(&on_unsorted);
+    gcm::layout_set_page_sort(&page_sort_key);
     FH2Hook* sorter = g_api->hook_call(g_mod, "CarSelect sort: current car first", base + 0xCB510A,
                                        reinterpret_cast<void*>(&sort_detour), reinterpret_cast<void**>(&g_sort_orig));
     if (sorter) g_api->enable_hooks(g_mod, sorter);

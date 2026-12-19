@@ -39,6 +39,7 @@ RangeFn o_range   = nullptr;
 RangeFn o_keep    = nullptr;
 void (*g_log)(const char*, ...) = nullptr;
 void (*g_on_built)() = nullptr;
+int (*g_page_sort)() = nullptr;   // the page's own sort, as one of the groups' keys (-1: none or unknown)
 void (*g_on_unsorted)() = nullptr;   // 4 or more cars in no order the groups know: the mod asks the page to sort them   // the groups were (re)worked out: the mod refreshes what shows them
 
 void* g_grid = nullptr;
@@ -276,7 +277,12 @@ void build_layout() {
             if (i == head || cars[static_cast<size_t>(i)].*keys[k] != cars[static_cast<size_t>(i - 1)].*keys[k]) ++runs;
         return runs;
     };
-    if (rest >= 1 && g_sort >= 0 && order[g_sort].first) {
+    // The page's own sort, when the cars are in its order: few cars can be in the order of other keys too (four cars
+    // by manufacturer can also be in class order, which has fewer groups).
+    const int told = g_page_sort ? g_page_sort() : -1;
+    if (rest >= 1 && told >= 0 && order[told].first) {
+        best = g_sort = told;
+    } else if (rest >= 1 && g_sort >= 0 && order[g_sort].first) {
         best = g_sort;   // the same sort as before, still in its order (or one group of it)
     } else {
         // A new sort: the key the cars are in order of (and that varies), with the fewest groups.
@@ -560,6 +566,7 @@ using SpArrangeFn = float* (*)(void* panel, float* out, float* size);
 SpExtentFn o_sp_extent   = nullptr;
 SpRangeFn o_sp_range     = nullptr;
 SpPosFn o_sp_pos         = nullptr;
+constexpr float kSpViewW = 1396.0f;
 SpArrangeFn o_sp_arrange = nullptr;
 
 bool sp_plain(void* panel);
@@ -599,6 +606,16 @@ void sp_range(void* panel) {
     }
     if (!sp_ours(panel) || !g_active) return;
     char* p         = static_cast<char*>(panel);
+    // As the page opens, the panel scrolls to the selected car without asking sp_pos: with too few columns to fill the
+    // grid (a race's car picker), that left the buy button's column under the info panel and the right edge empty.
+    // The same limits as sp_pos: no further than the last column's right edge at the grid's, nor before the first.
+    {
+        const float lo  = o_sp_pos(panel, 0);
+        const float end = o_sp_pos(panel, sp_cols(0)) - tighten(sp_cols(0)) - kSpViewW;
+        const float top = std::max(lo, end);
+        float& at       = *reinterpret_cast<float*>(p + 0x218);
+        if (at > top + 0.5f) at = top;
+    }
     const float pos = *reinterpret_cast<float*>(p + 0x218);
     const int slots = *reinterpret_cast<int*>(p + 0x1F8);
     const float ext = *reinterpret_cast<float*>(p + 0x208), vw = *reinterpret_cast<float*>(p + 0x210);
@@ -680,11 +697,10 @@ int sp_slots(void* panel) {
     // (asked as the page loads, before GridCarMenu knows the grid: told by the grid's own item size)
     // The panel makes this many tiles in all, cars too: three rows of the columns kept, and the empty cells' tiles (with
     // the placeholders off, those go unused, off screen).
-    return sp_grid_size(panel) || sp_plain(panel) ? n * 8 + 24 : n;
+    return sp_grid_size(panel) || sp_plain(panel) ? n * 8 + 36 : n;
 }
 
 // The grid's width (the list's Width in lists.xamlpart): it scrolls no further than its last column's right edge there.
-constexpr float kSpViewW = 1396.0f;
 float sp_pos(void* panel, int index) {
     if (sp_plain(panel)) {   // its column, no further than the last column's right edge at the list's
         const float vw  = *reinterpret_cast<float*>(static_cast<char*>(panel) + 0x210);
@@ -693,6 +709,9 @@ float sp_pos(void* panel, int index) {
         const float end = o_sp_pos(panel, sp_plain_cols(panel)) - vw;
         return std::max(lo, std::min(to, end));
     }
+    // As the page opens, the panel asks for the selected car's place before its first measure (where the groups are
+    // worked out): it slid to the plain answer and stayed there. The groups first, then the answer.
+    if (sp_ours(panel)) sp_layout();
     if (!sp_ours(panel) || !g_active) return o_sp_pos(panel, index);
     // (columns of one group closer together: tighten)
     const float to  = o_sp_pos(panel, sp_col(index)) - tighten(sp_col(index));
@@ -700,6 +719,14 @@ float sp_pos(void* panel, int index) {
     // the last column's right edge at the grid's (the placeholder column after it shows in the part past the edge)
     const float end = o_sp_pos(panel, sp_cols(0)) - tighten(sp_cols(0)) - kSpViewW;
     return std::max(lo, std::min(to, end));
+}
+
+// The column at the list's right edge where the panel is scrolled to now (its position +0x218 and viewport +0x210, in
+// px: column c starts at c * w), for the empty tiles to reach it when the items don't.
+int sp_right_col(void* panel, float w) {
+    const char* p   = static_cast<const char*>(panel);
+    const float pos = *reinterpret_cast<const float*>(p + 0x218), vw = *reinterpret_cast<const float*>(p + 0x210);
+    return w > 0 && vw > 0 ? static_cast<int>(std::ceil((std::max(0.0f, pos) + vw) / w)) - 1 : 0;
 }
 
 float* sp_arrange_ours(void* panel, float* out, float* size) {
@@ -723,11 +750,20 @@ float* sp_arrange_ours(void* panel, float* out, float* size) {
     const int c0   = std::min(sp_col(sel), sp_cols(0) - static_cast<int>(kSpViewW / kSpW) - 1) - focus - 3;
     const int c1   = sp_col(sel) + 8;
     std::vector<std::pair<int, int>> holes;
-    for (int c = c0; c <= std::min(c1, g_placeholders ? cols : -1000); ++c)   // one column after the last; none if off
+    // one column after the last, or to the grid's right edge when the cars don't reach it; none if off
+    const int last_hole = std::max({cols, static_cast<int>(std::ceil(kSpViewW / kSpW)) - 1, sp_right_col(panel, kSpW)});
+    for (int c = c0; c <= std::min(c1, g_placeholders ? last_hole : -1000); ++c)
         for (int r = 0; r < g_rows; ++r) {
             const int t = c * g_rows + r;
             if (c < 0 || c >= cols || t >= g_total_slots || g_item_at_slot[static_cast<size_t>(t)] < 0) holes.emplace_back(c, r);
         }
+    // the empty tiles go to the cells on screen first (there may be fewer tiles than cells: the ones left of the screen
+    // took them, and the right edge stayed empty)
+    {
+        const float at = *reinterpret_cast<float*>(p + 0x218);
+        const int first = static_cast<int>(std::floor(std::max(0.0f, at) / kSpW)) - 1, last = sp_right_col(panel, kSpW);
+        std::stable_partition(holes.begin(), holes.end(), [&](const std::pair<int, int>& h) { return h.first >= first && h.first <= last; });
+    }
     float rect[4] = {0, 0, kSpW, kSpH};
     size_t empty  = 0;
     for (int i = 0; i < n; ++i) {
@@ -767,7 +803,10 @@ void sp_arrange_plain(void* panel) {
     std::vector<std::pair<int, int>> holes;
     if (g_placeholders) {
         const int c0 = *reinterpret_cast<int*>(p + 0x1F0) / rows - 4;
-        for (int c = c0; c <= cols; ++c)
+        // to the column after the last, or to the list's right edge when the items don't reach it (none at all: the
+        // whole grid empty tiles)
+        const int last = std::max(cols, sp_right_col(panel, w));
+        for (int c = c0; c <= last; ++c)
             for (int r = 0; r < rows; ++r)
                 if (c < 0 || c * rows + r >= count) holes.emplace_back(c, r);
     }
@@ -889,6 +928,7 @@ void layout_set_poke(void (*poke)()) { g_poke = poke; }
 void layout_set_focus(int index) { g_focus = index; }
 void layout_set_on_built(void (*fn)()) { g_on_built = fn; }
 void layout_set_on_unsorted(void (*fn)()) { g_on_unsorted = fn; }
+void layout_set_page_sort(int (*fn)()) { g_page_sort = fn; }
 
 
 // ---- Scrolling ----------------------------------------------------------------------------------------------
